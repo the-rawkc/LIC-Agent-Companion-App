@@ -457,23 +457,13 @@ export function PolicyDetailsPage() {
             <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
               <span className="text-slate-400">Mobile Number</span>
               {policy.mobileNumber ? (
-                <div className="flex items-center gap-2">
-                  <a
-                    href={`tel:${policy.mobileNumber}`}
-                    className="text-blue-600 dark:text-blue-400 font-semibold font-mono hover:underline flex items-center gap-1"
-                  >
-                    <Phone className="w-3 h-3" />
-                    <span>{policy.mobileNumber}</span>
-                  </a>
-                  <button
-                    onClick={() => openPolicyWhatsAppShare(policy, policy.mobileNumber)}
-                    className="text-[10px] text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-0.5 cursor-pointer"
-                    title="Send WhatsApp message"
-                  >
-                    <MessageSquare className="w-3 h-3" />
-                    <span>WhatsApp</span>
-                  </button>
-                </div>
+                <a
+                  href={`tel:${policy.mobileNumber}`}
+                  className="text-blue-600 dark:text-blue-400 font-semibold font-mono hover:underline flex items-center gap-1"
+                >
+                  <Phone className="w-3 h-3" />
+                  <span>{policy.mobileNumber}</span>
+                </a>
               ) : (
                 <button
                   onClick={() => setIsEditModalOpen(true)}

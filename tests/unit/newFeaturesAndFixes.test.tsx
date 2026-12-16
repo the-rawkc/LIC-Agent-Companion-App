@@ -155,26 +155,43 @@ describe('New Features & Fixes Verification', () => {
     expect(await screen.findByText('998877665')).toBeInTheDocument();
     expect(screen.getByText('Suresh Nair')).toBeInTheDocument();
 
-    // Phase 1: Mark Payment Received -> Confirmation Popup
-    fireEvent.click(screen.getByRole('button', { name: /Mark Payment Received/i }));
+    const todayDate = new Date();
+    const todayIso = `${todayDate.getFullYear()}-${String(todayDate.getMonth() + 1).padStart(2, '0')}-${String(todayDate.getDate()).padStart(2, '0')}`;
+
+    // Phase 1: Mark Payment Received -> Confirmation Popup with editable date defaulted to today
+    const phase1Btn = screen.getByRole('button', { name: /Mark Payment Received/i });
+    expect(phase1Btn.className).toContain('bg-blue-600');
+    fireEvent.click(phase1Btn);
     expect(await screen.findByText(/Confirm: Mark as Payment Received/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Confirm & Update/i }));
+    const phase1DateInput = screen.getByLabelText('Payment Received Date') as HTMLInputElement;
+    expect(phase1DateInput.value).toBe(todayIso);
+    fireEvent.change(phase1DateInput, { target: { value: '2026-12-11' } });
+    fireEvent.click(screen.getByRole('button', { name: /Confirm Payment Received/i }));
 
-    // Phase 2: Mark Paid -> Confirmation Popup
+    // Phase 2: Mark Paid -> Confirmation Popup with editable date defaulted to today
     const markPaidBtn = await screen.findByRole('button', { name: /^Mark Paid$/i });
+    expect(markPaidBtn.className).toContain('bg-emerald-600');
     fireEvent.click(markPaidBtn);
-    expect(await screen.findByText(/Confirm: Change to Paid for this Month/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Confirm & Update/i }));
+    expect(await screen.findByText(/Confirm: Mark as Paid/i)).toBeInTheDocument();
+    const phase2DateInput = screen.getByLabelText('Paid Date') as HTMLInputElement;
+    expect(phase2DateInput.value).toBe(todayIso);
+    fireEvent.click(screen.getByRole('button', { name: /Confirm Paid/i }));
 
-    // Phase 3: Mark Receipt Given -> Confirmation Popup
+    // Phase 3: Mark Receipt Given -> Confirmation Popup with editable date defaulted to today
     const markReceiptBtn = await screen.findByRole('button', { name: /Mark Receipt Given/i });
+    expect(markReceiptBtn.className).toContain('bg-purple-600');
     fireEvent.click(markReceiptBtn);
-    expect(await screen.findByText(/Confirm: Change to Receipt Given/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Confirm & Update/i }));
+    expect(await screen.findByText(/Confirm: Mark Receipt Given/i)).toBeInTheDocument();
+    const phase3DateInput = screen.getByLabelText('Receipt Given Date') as HTMLInputElement;
+    expect(phase3DateInput.value).toBe(todayIso);
+    fireEvent.click(screen.getByRole('button', { name: /Confirm Receipt Given/i }));
 
     await waitFor(async () => {
       const savedDue = await db.monthlyDues.get('2026-12_p-due-1');
       expect(savedDue?.status).toBe('receipt_given');
+      expect(savedDue?.paymentReceivedAt).toBe('2026-12-11');
+      expect(savedDue?.paidAt).toBe(todayIso);
+      expect(savedDue?.receiptGivenAt).toBe(todayIso);
     });
 
     // Edit Details -> Confirmation Popup

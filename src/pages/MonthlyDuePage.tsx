@@ -64,12 +64,23 @@ export function MonthlyDuePage() {
   // Edit Details Modal state
   const [editingRecord, setEditingRecord] = useState<MonthlyDueRecord | null>(null);
 
-  // Confirmation Popup state (used for both quick phase changes & saving edited details)
+  // Confirmation Popup state for saving edited details
   const [pendingConfirm, setPendingConfirm] = useState<{
     title: string;
     message: string;
     confirmLabel: string;
     nextRecord: MonthlyDueRecord;
+  } | null>(null);
+
+  // Quick Phase Transition Confirmation Popup state (with editable date defaulted to today)
+  const [phaseConfirm, setPhaseConfirm] = useState<{
+    record: MonthlyDueRecord;
+    nextStatus: MonthlyDueStatus;
+    title: string;
+    dateLabel: string;
+    selectedDate: string;
+    confirmLabel: string;
+    buttonClass: string;
   } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -100,36 +111,79 @@ export function MonthlyDuePage() {
     }
   };
 
-  const todayIso = new Date().toISOString().split('T')[0];
+  const getLocalTodayIso = () => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  };
 
   const requestPhaseTransition = (record: MonthlyDueRecord, nextStatus: MonthlyDueStatus) => {
-    const updated: MonthlyDueRecord = { ...record, status: nextStatus };
-    let actionLabel = '';
+    const today = getLocalTodayIso();
 
     if (nextStatus === 'payment_received') {
-      actionLabel = 'Mark as Payment Received';
-      updated.paymentReceivedAt = updated.paymentReceivedAt || todayIso;
+      setPhaseConfirm({
+        record,
+        nextStatus,
+        title: 'Confirm: Mark as Payment Received',
+        dateLabel: 'Payment Received Date',
+        selectedDate: today,
+        confirmLabel: 'Confirm Payment Received',
+        buttonClass: '!bg-blue-600 hover:!bg-blue-700 !text-white !border-blue-600',
+      });
+    } else if (nextStatus === 'paid') {
+      setPhaseConfirm({
+        record,
+        nextStatus,
+        title: 'Confirm: Mark as Paid',
+        dateLabel: 'Paid Date',
+        selectedDate: today,
+        confirmLabel: 'Confirm Paid',
+        buttonClass: '!bg-emerald-600 hover:!bg-emerald-700 !text-white !border-emerald-600',
+      });
+    } else if (nextStatus === 'receipt_given') {
+      setPhaseConfirm({
+        record,
+        nextStatus,
+        title: 'Confirm: Mark Receipt Given',
+        dateLabel: 'Receipt Given Date',
+        selectedDate: today,
+        confirmLabel: 'Confirm Receipt Given',
+        buttonClass: '!bg-purple-600 hover:!bg-purple-700 !text-white !border-purple-600',
+      });
+    }
+  };
+
+  const handleConfirmPhaseTransition = async () => {
+    if (!phaseConfirm) return;
+    const { record, nextStatus, selectedDate } = phaseConfirm;
+    const chosenDate = selectedDate || getLocalTodayIso();
+    const updated: MonthlyDueRecord = { ...record, status: nextStatus };
+
+    if (nextStatus === 'payment_received') {
+      updated.paymentReceivedAt = chosenDate;
       updated.receivedAmount = updated.receivedAmount ?? record.dueAmount;
       updated.paymentMode = updated.paymentMode || 'Cash';
     } else if (nextStatus === 'paid') {
-      actionLabel = 'Change to Paid for this Month';
-      updated.paymentReceivedAt = updated.paymentReceivedAt || todayIso;
-      updated.paidAt = updated.paidAt || todayIso;
+      updated.paymentReceivedAt = updated.paymentReceivedAt || chosenDate;
+      updated.paidAt = chosenDate;
       updated.paidAmount = updated.paidAmount ?? updated.receivedAmount ?? record.dueAmount;
     } else if (nextStatus === 'receipt_given') {
-      actionLabel = 'Change to Receipt Given';
-      updated.paymentReceivedAt = updated.paymentReceivedAt || todayIso;
-      updated.paidAt = updated.paidAt || todayIso;
-      updated.receiptGivenAt = updated.receiptGivenAt || todayIso;
+      updated.paymentReceivedAt = updated.paymentReceivedAt || chosenDate;
+      updated.paidAt = updated.paidAt || chosenDate;
+      updated.receiptGivenAt = chosenDate;
       updated.receiptMode = updated.receiptMode || 'WhatsApp';
     }
 
-    setPendingConfirm({
-      title: `Confirm: ${actionLabel}`,
-      message: `Update Policy ${record.policyNumber} (${record.customerName}) for ${formatMonthLabel(selectedMonth)}?\n\nDue Amount: ${formatCurrency(record.dueAmount)}\nNew Status: ${STATUS_META[nextStatus].label}\n\nNote: Your main Policy Listing will remain unchanged.`,
-      confirmLabel: 'Confirm & Update',
-      nextRecord: updated,
-    });
+    setIsSaving(true);
+    try {
+      await monthlyDueRepository.updateRecord(updated);
+      await loadStoredForMonth(selectedMonth);
+      setPhaseConfirm(null);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleSaveEditedDetailsClick = () => {
@@ -430,6 +484,7 @@ export function MonthlyDuePage() {
                         size="sm"
                         onClick={() => requestPhaseTransition(rec, 'payment_received')}
                         leftIcon={<CreditCard className="w-3.5 h-3.5" />}
+                        className="!bg-blue-600 hover:!bg-blue-700 !text-white !border-blue-600 shadow-xs"
                       >
                         Mark Payment Received
                       </Button>
@@ -440,6 +495,7 @@ export function MonthlyDuePage() {
                         size="sm"
                         onClick={() => requestPhaseTransition(rec, 'paid')}
                         leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
+                        className="!bg-emerald-600 hover:!bg-emerald-700 !text-white !border-emerald-600 shadow-xs"
                       >
                         Mark Paid
                       </Button>
@@ -450,6 +506,7 @@ export function MonthlyDuePage() {
                         size="sm"
                         onClick={() => requestPhaseTransition(rec, 'receipt_given')}
                         leftIcon={<Receipt className="w-3.5 h-3.5" />}
+                        className="!bg-purple-600 hover:!bg-purple-700 !text-white !border-purple-600 shadow-xs"
                       >
                         Mark Receipt Given
                       </Button>
@@ -651,7 +708,75 @@ export function MonthlyDuePage() {
         )}
       </Modal>
 
-      {/* Confirmation Popup */}
+      {/* Quick Phase Transition Confirmation Popup (with editable date) */}
+      <Modal
+        isOpen={Boolean(phaseConfirm)}
+        onClose={() => !isSaving && setPhaseConfirm(null)}
+        title={phaseConfirm?.title || 'Confirm Phase Update'}
+        maxWidth="sm"
+        footer={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setPhaseConfirm(null)}
+              disabled={isSaving}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleConfirmPhaseTransition}
+              disabled={isSaving}
+              className={phaseConfirm?.buttonClass || ''}
+            >
+              {isSaving ? 'Saving...' : phaseConfirm?.confirmLabel || 'Confirm'}
+            </Button>
+          </div>
+        }
+      >
+        {phaseConfirm && (
+          <div className="space-y-3 text-xs">
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="font-mono font-bold text-slate-900 dark:text-white">
+                  {phaseConfirm.record.policyNumber}
+                </span>
+                <span className="font-mono font-bold text-slate-900 dark:text-white">
+                  {formatCurrency(phaseConfirm.record.dueAmount)}
+                </span>
+              </div>
+              <div className="text-slate-600 dark:text-slate-300 font-medium">
+                {phaseConfirm.record.customerName}
+              </div>
+              <div className="text-slate-500 dark:text-slate-400">
+                Month: {formatMonthLabel(selectedMonth)}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                {phaseConfirm.dateLabel}
+              </label>
+              <input
+                type="date"
+                value={phaseConfirm.selectedDate}
+                onChange={(e) =>
+                  setPhaseConfirm({ ...phaseConfirm, selectedDate: e.target.value })
+                }
+                aria-label={phaseConfirm.dateLabel}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                Defaulted to today&apos;s date. You can edit it if needed.
+              </p>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Confirmation Popup for Edit Details */}
       <ConfirmDialog
         isOpen={Boolean(pendingConfirm)}
         onClose={() => setPendingConfirm(null)}

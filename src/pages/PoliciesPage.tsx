@@ -1152,11 +1152,6 @@ export function PoliciesPage() {
                       <p className="text-xs text-slate-800 dark:text-slate-200 mt-0.5 font-semibold break-words leading-tight">
                         {p.customerName}
                       </p>
-                      {(p.mobileNumber || p.address) && (
-                        <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                          {[p.mobileNumber ? `📞 ${p.mobileNumber}` : null, p.address].filter(Boolean).join(' • ')}
-                        </p>
-                      )}
                     </div>
                   </div>
 
