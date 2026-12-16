@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import type { Policy, Customer, Reminder, ImportHistory, AuditLog } from '@/types';
+import type { Policy, Customer, Reminder, ImportHistory, AuditLog, MonthlyDueRecord } from '@/types';
 
 export interface SettingItem {
   key: string;
@@ -14,6 +14,7 @@ export class LICDatabase extends Dexie {
   importHistory!: Table<ImportHistory, string>;
   auditLogs!: Table<AuditLog, string>;
   appSettings!: Table<SettingItem, string>;
+  monthlyDues!: Table<MonthlyDueRecord, string>;
 
   constructor(dbName = 'LICAgentCompanionDB') {
     super(dbName);
@@ -46,6 +47,11 @@ export class LICDatabase extends Dexie {
     // Version 4: Policy with mobileNumber index
     this.version(4).stores({
       policies: 'id, policyNumber, customerId, customerName, mobileNumber, planCode, commencementDate, firstUnpaidPremiumDate, maturityDate, recordStatus, updatedAt, [customerId+recordStatus]',
+    });
+
+    // Version 5: Monthly Due tracking table (isolated from policies)
+    this.version(5).stores({
+      monthlyDues: 'id, monthKey, policyId, policyNumber, status, updatedAt, [monthKey+policyId]',
     });
   }
 }
@@ -181,6 +187,7 @@ export async function wipeAllDataFromEveryTable(options?: { resetCloud?: boolean
     active.importHistory.clear(),
     active.auditLogs.clear(),
     active.appSettings.clear(),
+    active.monthlyDues.clear(),
   ]);
 
   // 2. Clear legacy DB tables
@@ -259,17 +266,6 @@ export async function wipeAllDataFromEveryTable(options?: { resetCloud?: boolean
 export async function ensureDataSynchronized(): Promise<void> {
   if (typeof window === 'undefined') return;
   try {
-    // 0. Clean-slate execution: Wipe all data from every table once in production browser
-    const isTest = (globalThis as any).process?.env?.NODE_ENV === 'test';
-    if (!isTest) {
-      const CLEAN_SLATE_KEY = 'lic_clean_slate_executed_uniformity_v5';
-      if (!localStorage.getItem(CLEAN_SLATE_KEY)) {
-        localStorage.setItem(CLEAN_SLATE_KEY, 'true');
-        await wipeAllDataFromEveryTable({ resetCloud: true });
-        return;
-      }
-    }
-
     const active = getDatabase();
     const legacy = getLegacyDatabase();
 

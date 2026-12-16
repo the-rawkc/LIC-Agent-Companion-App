@@ -21,7 +21,8 @@ import {
   LayoutDashboard,
   LogOut,
   Sparkles,
-  ArrowUpRight
+  ArrowUpRight,
+  CalendarCheck
 } from 'lucide-react';
 import { AppLogo } from '../shared/AppLogo';
 import { GlobalSearchModal } from '../shared/GlobalSearchModal';
@@ -52,8 +53,21 @@ export function AppLayout({ children }: AppLayoutProps) {
 
   // Global data synchronization & orphan cleanup on application startup
   useEffect(() => {
-    ensureDataSynchronized().catch(() => {});
+    ensureDataSynchronized()
+      .then(() => {
+        if (authService.isAuthenticated()) {
+          return d1SyncService.autoSyncWithCloud();
+        }
+      })
+      .catch(() => {});
   }, []);
+
+  // Re-sync automatically when device comes back online
+  useEffect(() => {
+    if (isOnline && authService.isAuthenticated()) {
+      d1SyncService.autoSyncWithCloud().catch(() => {});
+    }
+  }, [isOnline]);
 
   // Load auth state & profile details
   const refreshProfile = () => {
@@ -160,11 +174,13 @@ export function AppLayout({ children }: AppLayoutProps) {
   const desktopNavItems = [
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/policies', label: 'Policies', icon: FileText },
+    { to: '/monthly-due', label: 'Monthly Due', icon: CalendarCheck },
     { to: '/fup-update', label: 'FUP Update', icon: ArrowUpRight, isHighlight: true },
     { to: '/reminders', label: 'Reminders', icon: Bell },
   ];
 
   const moreItems = [
+    { to: '/monthly-due', label: 'Monthly Due Tracker', icon: CalendarCheck, desc: 'Fetch monthly dues & track Payment Received / Paid / Receipt Given', isNew: true },
     { to: '/fup-update', label: 'FUP Update', icon: ArrowUpRight, desc: 'Upload commission bill to advance FUP for paid policies', isNew: true },
     { to: '/greetings', label: 'Festival Greeting Cards', icon: Sparkles, desc: 'Create festive cards with your photo to send clients' },
     { to: '/profile', label: 'Agent Profile', icon: User, desc: 'Your name, agency code, branch & visiting card' },

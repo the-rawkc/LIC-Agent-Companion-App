@@ -1,7 +1,7 @@
 import { getDatabase, getLegacyDatabase, purgeOrphanCustomersFromDb } from '@/db/database';
 import { settingsRepository } from '@/db/repositories/settingsRepository';
 import { parseDateToISO } from '@/utils/formatters';
-import type { Policy, Customer, Reminder } from '@/types';
+import type { Policy, Customer, Reminder, MonthlyDueRecord } from '@/types';
 
 export interface SyncStatus {
   d1Ready: boolean;
@@ -146,11 +146,12 @@ export const d1SyncService = {
     pin: string,
     agentName?: string
   ): Promise<{ isNew: boolean; message: string; agentName?: string }> {
+    const sanitized = agencyCode.trim().toUpperCase();
     const base = await this.getApiBaseUrl();
     const res = await fetch(`${base}/api/sync/auth`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ agencyCode: agencyCode.trim(), pin: pin.trim(), agentName: agentName?.trim() }),
+      body: JSON.stringify({ agencyCode: sanitized, pin: pin.trim(), agentName: agentName?.trim() }),
     });
 
     const data = await safeJson(res);
@@ -185,6 +186,7 @@ export const d1SyncService = {
     const policies = await targetDb.policies.toArray();
     const customers = await targetDb.customers.toArray();
     const reminders = await targetDb.reminders.toArray();
+    const monthlyDues = await targetDb.monthlyDues.toArray().catch(() => []);
     const profileItem = await targetDb.appSettings.get('agent_profile');
     let profile: any = profileItem?.value || null;
     if (!profile) {
@@ -239,6 +241,7 @@ export const d1SyncService = {
         policies: sanitizedPolicies,
         customers: validCustomers,
         reminders,
+        monthlyDues,
         profile,
         lastAddedBatch,
         deletedPolicyIds,
@@ -352,6 +355,7 @@ export const d1SyncService = {
     const cloudPolicies: Policy[] = Array.isArray(data.policies) ? data.policies : [];
     const cloudCustomers: Customer[] = Array.isArray(data.customers) ? data.customers : [];
     const cloudReminders: Reminder[] = Array.isArray(data.reminders) ? data.reminders : [];
+    const cloudMonthlyDues: MonthlyDueRecord[] = Array.isArray(data.monthlyDues) ? data.monthlyDues : [];
     const cloudProfile = data.profile || null;
 
     // Save cloud profile if available
@@ -499,20 +503,24 @@ export const d1SyncService = {
       }
     }
 
-    // Reconcile and clean any local orphan records that do not exist in cloud portfolio
+    // Reconcile and clean local orphan records ONLY when cloud has at least as many policies as local
+    // (preserves richest device's data so it can be pushed up rather than truncated)
     const cloudPolicyIds = new Set(cloudPolicies.map((p) => p.id));
     const cloudPolicyNums = new Set(
       cloudPolicies.map((p) => p.policyNumber.replace(/[^0-9]/g, '').trim()).filter(Boolean)
     );
-    const orphanPolicyIds = localPolicies
-      .filter((lp) => {
-        const cleanNum = lp.policyNumber.replace(/[^0-9]/g, '').trim();
-        return !cloudPolicyIds.has(lp.id) && !cloudPolicyNums.has(cleanNum);
-      })
-      .map((lp) => lp.id);
+    const shouldPruneLocalOrphans = cloudPolicies.length >= localPolicies.length;
+    const orphanPolicyIds = shouldPruneLocalOrphans
+      ? localPolicies
+          .filter((lp) => {
+            const cleanNum = lp.policyNumber.replace(/[^0-9]/g, '').trim();
+            return !cloudPolicyIds.has(lp.id) && !cloudPolicyNums.has(cleanNum);
+          })
+          .map((lp) => lp.id)
+      : [];
 
     // Atomically merge records into local IndexedDB
-    await targetDb.transaction('rw', [targetDb.policies, targetDb.customers, targetDb.reminders, targetDb.appSettings], async () => {
+    await targetDb.transaction('rw', [targetDb.policies, targetDb.customers, targetDb.reminders, targetDb.monthlyDues, targetDb.appSettings], async () => {
       if (cloudCustomers.length > 0) {
         await targetDb.customers.bulkPut(cloudCustomers);
       }
@@ -524,6 +532,9 @@ export const d1SyncService = {
       }
       if (cloudReminders.length > 0) {
         await targetDb.reminders.bulkPut(cloudReminders);
+      }
+      if (cloudMonthlyDues.length > 0) {
+        await targetDb.monthlyDues.bulkPut(cloudMonthlyDues);
       }
       if (data.lastAddedBatch) {
         await targetDb.appSettings.put({
@@ -715,6 +726,29 @@ export const d1SyncService = {
         console.warn('[CloudSync] Background sync notice:', err?.message || err);
       }
     }, delayMs);
+  },
+
+  /**
+   * Automatically pull from cloud on startup/online, and if local device has more records
+   * than cloud (the richest device), push them up so all devices stay 100% uniform.
+   */
+  async autoSyncWithCloud(): Promise<void> {
+    if (typeof window === 'undefined') return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    const { agencyCode, pin, pinHash } = this.getCredentials();
+    if (!agencyCode || (!pin && !pinHash)) return;
+
+    try {
+      const sanitized = agencyCode.trim().toUpperCase();
+      const targetDb = getDatabase(sanitized);
+      const pullResult = await this.pullFromCloud(sanitized, pin || '');
+      const localCount = await targetDb.policies.count();
+      if (localCount > pullResult.policiesCount) {
+        await this.pushToCloud(sanitized, pin || '');
+      }
+    } catch (err: any) {
+      console.warn('[CloudSync] Startup sync notice:', err?.message || err);
+    }
   },
 
   /**

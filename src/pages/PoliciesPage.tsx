@@ -1140,19 +1140,6 @@ export function PoliciesPage() {
                         <Badge variant="info" size="sm" className="text-[9px] py-0 px-1.5">
                           Plan {p.originalPlanString || p.planCode}
                         </Badge>
-                        {/* Shifted Paid Label after Plan label */}
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setPaymentPolicy(p);
-                          }}
-                          className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[9px] font-semibold rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 transition"
-                          title="Mark premium paid and advance next F.U.P."
-                        >
-                          <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400" />
-                          <span>Paid</span>
-                        </button>
                         {p.extractionWarnings && p.extractionWarnings.length > 0 && (
                           <span title={p.extractionWarnings.join(', ')}>
                             <Badge variant="warning" size="sm" className="text-[9px] py-0 px-1.5">
@@ -1165,6 +1152,11 @@ export function PoliciesPage() {
                       <p className="text-xs text-slate-800 dark:text-slate-200 mt-0.5 font-semibold break-words leading-tight">
                         {p.customerName}
                       </p>
+                      {(p.mobileNumber || p.address) && (
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                          {[p.mobileNumber ? `📞 ${p.mobileNumber}` : null, p.address].filter(Boolean).join(' • ')}
+                        </p>
+                      )}
                     </div>
                   </div>
 

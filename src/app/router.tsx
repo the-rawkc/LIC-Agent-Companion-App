@@ -13,6 +13,7 @@ import { ImportPage } from '@/pages/ImportPage';
 import { CommissionBillPage } from '@/pages/CommissionBillPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { GreetingsPage } from '@/pages/GreetingsPage';
+import { MonthlyDuePage } from '@/pages/MonthlyDuePage';
 import { authService } from '@/services/auth/authService';
 
 /**
@@ -156,6 +157,14 @@ export function AppRouter() {
         element={
           <ProtectedRoute>
             <GreetingsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/monthly-due"
+        element={
+          <ProtectedRoute>
+            <MonthlyDuePage />
           </ProtectedRoute>
         }
       />

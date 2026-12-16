@@ -180,7 +180,7 @@ export async function handleSyncRequest(request: Request, env: Env): Promise<Res
       try {
         await ensureSchema(env.DB);
         const body: any = await request.json();
-        const agencyCode = String(body.agencyCode || '').trim();
+        const agencyCode = String(body.agencyCode || '').trim().toUpperCase();
         const pin = String(body.pin || '').trim();
 
         if (!agencyCode || agencyCode.length < 4) {
@@ -190,8 +190,8 @@ export async function handleSyncRequest(request: Request, env: Env): Promise<Res
           return jsonResponse({ error: 'Security PIN must be at least 4 digits.' }, 400);
         }
 
-        // Check if agent exists
-        const existing = await env.DB.prepare('SELECT * FROM agents WHERE agency_code = ?')
+        // Check if agent exists (case-insensitive fallback for any legacy records)
+        const existing = await env.DB.prepare('SELECT * FROM agents WHERE UPPER(agency_code) = ?')
           .bind(agencyCode)
           .first<{ agency_code: string; pin_hash: string; pin_salt: string; agent_name?: string }>();
 
@@ -251,12 +251,12 @@ export async function handleSyncRequest(request: Request, env: Env): Promise<Res
       try {
         await ensureSchema(env.DB);
         const body: any = await request.json();
-        const agencyCode = String(body.agencyCode || '').trim();
+        const agencyCode = String(body.agencyCode || '').trim().toUpperCase();
         const pin = String(body.pin || '').trim();
         const pinHash = String(body.pinHash || '').trim();
 
-        // Auth check
-        const existing = await env.DB.prepare('SELECT * FROM agents WHERE agency_code = ?')
+        // Auth check (case-insensitive fallback)
+        const existing = await env.DB.prepare('SELECT * FROM agents WHERE UPPER(agency_code) = ?')
           .bind(agencyCode)
           .first<{ agency_code: string; pin_hash: string; pin_salt: string }>();
 
@@ -281,8 +281,36 @@ export async function handleSyncRequest(request: Request, env: Env): Promise<Res
         const rawPolicies: any[] = Array.isArray(body.policies) ? body.policies : [];
         const customers: any[] = Array.isArray(body.customers) ? body.customers : [];
         const reminders: any[] = Array.isArray(body.reminders) ? body.reminders : [];
+        const monthlyDues: any[] = Array.isArray(body.monthlyDues) ? body.monthlyDues : [];
         const profile = body.profile || null;
         const now = new Date().toISOString();
+        const dbAgencyCode = existing.agency_code;
+
+        // Guard against an empty/stale device overwriting a richer cloud dataset
+        const currentCloudMeta = await env.DB.prepare(
+          'SELECT policies_count FROM cloud_agent_data WHERE agency_code = ?'
+        )
+          .bind(dbAgencyCode)
+          .first<{ policies_count: number }>();
+
+        if (
+          currentCloudMeta &&
+          currentCloudMeta.policies_count > 0 &&
+          rawPolicies.length === 0 &&
+          body.forceOverwrite !== true
+        ) {
+          return jsonResponse({
+            success: true,
+            skippedEmptyOverwrite: true,
+            agencyCode: dbAgencyCode,
+            syncedAt: now,
+            counts: {
+              policies: currentCloudMeta.policies_count,
+              customers: customers.length,
+              reminders: reminders.length,
+            },
+          });
+        }
 
         // Clean policies to prevent payload bloating
         const policies = rawPolicies.map((p) => {
@@ -294,7 +322,7 @@ export async function handleSyncRequest(request: Request, env: Env): Promise<Res
         const CHUNK_SIZE = 200;
         const totalChunks = Math.ceil(policies.length / CHUNK_SIZE) || 1;
         const statements: any[] = [
-          env.DB.prepare('DELETE FROM cloud_data_chunks WHERE agency_code = ?').bind(agencyCode),
+          env.DB.prepare('DELETE FROM cloud_data_chunks WHERE agency_code = ?').bind(dbAgencyCode),
         ];
 
         for (let i = 0; i < totalChunks; i++) {
@@ -303,7 +331,7 @@ export async function handleSyncRequest(request: Request, env: Env): Promise<Res
             env.DB.prepare(
               `INSERT INTO cloud_data_chunks (agency_code, chunk_index, chunk_json, total_chunks, updated_at)
                VALUES (?, ?, ?, ?, ?)`
-            ).bind(agencyCode, i, JSON.stringify(chunkPolicies), totalChunks, now)
+            ).bind(dbAgencyCode, i, JSON.stringify(chunkPolicies), totalChunks, now)
           );
         }
 
@@ -311,6 +339,7 @@ export async function handleSyncRequest(request: Request, env: Env): Promise<Res
         const summaryJson = JSON.stringify({
           customers,
           reminders,
+          monthlyDues,
           profile,
           lastAddedBatch: body.lastAddedBatch || null,
         });
@@ -325,8 +354,8 @@ export async function handleSyncRequest(request: Request, env: Env): Promise<Res
                customers_count = excluded.customers_count,
                reminders_count = excluded.reminders_count,
                updated_at = excluded.updated_at`
-          ).bind(agencyCode, summaryJson, policies.length, customers.length, reminders.length, now),
-          env.DB.prepare('UPDATE agents SET last_sync_at = ? WHERE agency_code = ?').bind(now, agencyCode)
+          ).bind(dbAgencyCode, summaryJson, policies.length, customers.length, reminders.length, now),
+          env.DB.prepare('UPDATE agents SET last_sync_at = ? WHERE agency_code = ?').bind(now, dbAgencyCode)
         );
 
         if (profile) {
@@ -369,11 +398,11 @@ export async function handleSyncRequest(request: Request, env: Env): Promise<Res
       try {
         await ensureSchema(env.DB);
         const body: any = await request.json();
-        const agencyCode = String(body.agencyCode || '').trim();
+        const agencyCode = String(body.agencyCode || '').trim().toUpperCase();
         const pin = String(body.pin || '').trim();
         const pinHash = String(body.pinHash || '').trim();
 
-        const existing = await env.DB.prepare('SELECT * FROM agents WHERE agency_code = ?')
+        const existing = await env.DB.prepare('SELECT * FROM agents WHERE UPPER(agency_code) = ?')
           .bind(agencyCode)
           .first<{ agency_code: string; pin_hash: string; pin_salt: string; last_sync_at?: string; agent_name?: string }>();
 
@@ -395,13 +424,15 @@ export async function handleSyncRequest(request: Request, env: Env): Promise<Res
           return jsonResponse({ error: 'Invalid security PIN for this Agency Code.' }, 401);
         }
 
+        const dbAgencyCode = existing.agency_code;
+
         // 1. Try pulling reassembled chunks from cloud_data_chunks
         let policies: any[] = [];
         try {
           const chunkRows = await env.DB.prepare(
             'SELECT chunk_json FROM cloud_data_chunks WHERE agency_code = ? ORDER BY chunk_index ASC'
           )
-            .bind(agencyCode)
+            .bind(dbAgencyCode)
             .all<{ chunk_json: string }>();
 
           if (chunkRows?.results && chunkRows.results.length > 0) {
@@ -416,11 +447,12 @@ export async function handleSyncRequest(request: Request, env: Env): Promise<Res
         const agentData = await env.DB.prepare(
           'SELECT data_json, updated_at FROM cloud_agent_data WHERE agency_code = ?'
         )
-          .bind(agencyCode)
+          .bind(dbAgencyCode)
           .first<{ data_json: string; updated_at: string }>();
 
         let customers: any[] = [];
         let reminders: any[] = [];
+        let monthlyDues: any[] = [];
         let profile: any = null;
         let lastAddedBatch: any = null;
 
@@ -432,6 +464,7 @@ export async function handleSyncRequest(request: Request, env: Env): Promise<Res
             }
             if (Array.isArray(parsed.customers)) customers = parsed.customers;
             if (Array.isArray(parsed.reminders)) reminders = parsed.reminders;
+            if (Array.isArray(parsed.monthlyDues)) monthlyDues = parsed.monthlyDues;
             if (parsed.profile) profile = parsed.profile;
             if (parsed.lastAddedBatch) lastAddedBatch = parsed.lastAddedBatch;
           } catch {}
@@ -442,7 +475,7 @@ export async function handleSyncRequest(request: Request, env: Env): Promise<Res
           const profileSetting = await env.DB.prepare(
             'SELECT data_json FROM cloud_settings WHERE key = ? AND agency_code = ?'
           )
-            .bind('agent_profile', agencyCode)
+            .bind('agent_profile', dbAgencyCode)
             .first<{ data_json: string }>();
           if (profileSetting?.data_json) {
             const parsedProfile = JSON.parse(profileSetting.data_json);
@@ -460,6 +493,7 @@ export async function handleSyncRequest(request: Request, env: Env): Promise<Res
           policies,
           customers,
           reminders,
+          monthlyDues,
           profile,
           lastAddedBatch,
         });
@@ -473,11 +507,11 @@ export async function handleSyncRequest(request: Request, env: Env): Promise<Res
       try {
         await ensureSchema(env.DB);
         const body: any = await request.json();
-        const agencyCode = String(body.agencyCode || '').trim();
+        const agencyCode = String(body.agencyCode || '').trim().toUpperCase();
         const pin = String(body.pin || '').trim();
         const pinHash = String(body.pinHash || '').trim();
 
-        const existing = await env.DB.prepare('SELECT * FROM agents WHERE agency_code = ?')
+        const existing = await env.DB.prepare('SELECT * FROM agents WHERE UPPER(agency_code) = ?')
           .bind(agencyCode)
           .first<{ agency_code: string; pin_hash: string; pin_salt: string; agent_name?: string }>();
 

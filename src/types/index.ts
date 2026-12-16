@@ -216,3 +216,37 @@ export interface CommissionBillParseResult {
   warnings: string[];
 }
 
+export type MonthlyDueStatus = 'due' | 'payment_received' | 'paid' | 'receipt_given';
+
+export interface MonthlyDueRecord {
+  id: string; // `${monthKey}_${policyId}`
+  monthKey: string; // YYYY-MM
+  policyId: string;
+  policyNumber: string;
+  customerName: string;
+  mobileNumber?: string;
+  planCode: string;
+  premiumMode: string;
+  dueDate: string; // ISO YYYY-MM-DD or original
+  dueAmount: number;
+  status: MonthlyDueStatus;
+  // Phase 1: Payment Received
+  paymentReceivedAt?: string;
+  paymentMode?: string;
+  paymentReference?: string;
+  receivedAmount?: number;
+  paymentNotes?: string;
+  // Phase 2: Paid for that month
+  paidAt?: string;
+  paidAmount?: number;
+  paidReference?: string;
+  paidNotes?: string;
+  // Phase 3: Receipt Given
+  receiptGivenAt?: string;
+  receiptNumber?: string;
+  receiptMode?: string;
+  receiptNotes?: string;
+  updatedAt: string;
+}
+
+

@@ -11,6 +11,13 @@ export interface CustomerWithSummary extends Customer {
   nextUpcomingDate?: string | null;
 }
 
+function getCustomerIdentityKey(c: Pick<Customer, 'displayName' | 'normalizedName' | 'mobileNumber' | 'address'>): string {
+  const normName = normalizeSearchString(c.displayName || c.normalizedName || '');
+  const mobile = (c.mobileNumber || '').replace(/\D/g, '').slice(-10);
+  const addr = (c.address || '').toLowerCase().replace(/[^\w\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  return `${normName}|${mobile}|${addr}`;
+}
+
 export const customerRepository = {
   async getAll(): Promise<Customer[]> {
     const [customers, policies] = await Promise.all([
@@ -82,21 +89,21 @@ export const customerRepository = {
       policiesByCustomer.set(p.customerId, list);
     }
 
-    // Filter to active customers with at least 1 policy, and guarantee uniqueness by name
-    const seenNames = new Set<string>();
+    // Filter to active customers with at least 1 policy; preserve distinct people with same name but different mobile/address
+    const seenIdentityKeys = new Set<string>();
     const uniqueActiveCustomers: CustomerWithSummary[] = [];
 
     for (const c of customers) {
       const cPolicies = policiesByCustomer.get(c.id) || [];
       if (cPolicies.length === 0) continue;
 
-      const normName = normalizeSearchString(c.displayName || '');
-      if (seenNames.has(normName)) {
-        // Remove duplicate customer entry from database
+      const identityKey = getCustomerIdentityKey(c);
+      if (seenIdentityKeys.has(identityKey)) {
+        // Remove exact duplicate customer entry from database
         db.customers.delete(c.id).catch(() => {});
         continue;
       }
-      seenNames.add(normName);
+      seenIdentityKeys.add(identityKey);
 
       const totalSumAssured = cPolicies.reduce((sum, p) => sum + p.sumAssured, 0);
       const totalRecordedPremium = cPolicies.reduce((sum, p) => sum + p.premiumAmount, 0);
@@ -137,22 +144,23 @@ export const customerRepository = {
       policiesByCustomerId.set(p.customerId, list);
     }
 
-    // 2. Group customers by normalized name
-    const customersByName = new Map<string, Customer[]>();
+    // 2. Group customers by identity (normalized name + mobile + address)
+    // Two people with the same name but different mobile number or address remain distinct
+    const customersByIdentity = new Map<string, Customer[]>();
     for (const c of allCustomers) {
-      const normKey = normalizeSearchString(c.displayName || '');
-      const list = customersByName.get(normKey) || [];
+      const idKey = getCustomerIdentityKey(c);
+      const list = customersByIdentity.get(idKey) || [];
       list.push(c);
-      customersByName.set(normKey, list);
+      customersByIdentity.set(idKey, list);
     }
 
     let mergedCount = 0;
     const customerIdsToDelete = new Set<string>();
     const policiesToUpdate: { id: string; customerId: string }[] = [];
 
-    // 3. For any duplicate names, keep primary and merge/delete duplicates
-    for (const [normKey, custList] of customersByName.entries()) {
-      if (!normKey || custList.length <= 1) continue;
+    // 3. For any exact duplicate identities (same name, same mobile, same address), keep primary and merge/delete duplicates
+    for (const [idKey, custList] of customersByIdentity.entries()) {
+      if (!idKey || idKey === '||' || custList.length <= 1) continue;
 
       // Sort by policy count descending
       custList.sort((a, b) => {

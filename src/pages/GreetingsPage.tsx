@@ -7,17 +7,14 @@ import {
   Check,
   Camera,
   RefreshCw,
-  Phone,
-  ShieldCheck,
-  Layers,
+  UserCheck,
   Palette,
-  Award,
-  Building,
-  Calendar
+  SlidersHorizontal
 } from 'lucide-react';
 import { Button } from '@/components/shared/Button';
 import { profileRepository, type AgentProfile, DEFAULT_PROFILE } from '@/db/repositories/profileRepository';
-import { FestivalArtworkImage, OrnateCorner, HangingFestoon } from './greetings/festivalArtwork';
+import { customerRepository } from '@/db/repositories/customerRepository';
+import type { Customer } from '@/types';
 import { drawFestiveCardToCanvas } from './greetings/canvasArtworkRenderer';
 
 export interface FestivalTheme {
@@ -204,23 +201,104 @@ export const FESTIVAL_THEMES: FestivalTheme[] = [
     textColor: 'text-amber-200',
     accentColor: '#fbbf24',
   },
+  {
+    id: 'anniversary',
+    name: 'Wedding Anniversary',
+    hindiName: 'विवाह वर्षगांठ',
+    category: 'personal',
+    title: 'Happy Anniversary!',
+    subtitle: 'शादी की सालगिरह की हार्दिक बधाई',
+    hindiMessage: 'ईश्वर करे आपका यह मधुर साथ और प्रेम जीवनभर यूं ही बना रहे और परिवार में खुशहाली रहे।',
+    englishMessage: 'Wishing you both a lifetime of togetherness, love, good health, and shared prosperity!',
+    decorIcon: '💐',
+    gradient: 'from-rose-700 via-pink-800 to-purple-900',
+    textColor: 'text-rose-100',
+    accentColor: '#fb7185',
+  },
+  {
+    id: 'navratri',
+    name: 'Navratri & Durga Puja',
+    hindiName: 'शारदीय नवरात्रि / दुर्गा पूजा',
+    category: 'festival',
+    title: 'Happy Navratri',
+    subtitle: 'मां दुर्गा की कृपा सदैव बनी रहे',
+    hindiMessage: 'मां दुर्गा के नौ रूप आपके जीवन में शक्ति, भक्ति, सुख, शांति और समृद्धि का संचार करें।',
+    englishMessage: 'May Goddess Durga bless you and your family with strength, wisdom, and boundless joy.',
+    decorIcon: '🔱',
+    gradient: 'from-red-700 via-orange-700 to-amber-900',
+    textColor: 'text-amber-100',
+    accentColor: '#f59e0b',
+  },
+  {
+    id: 'dhanteras',
+    name: 'Dhanteras Prosperity',
+    hindiName: 'शुभ धनतेरस',
+    category: 'festival',
+    title: 'Happy Dhanteras',
+    subtitle: 'धन, वैभव एवं उत्तम स्वास्थ्य की कामना',
+    hindiMessage: 'धनतेरस के पावन अवसर पर आपके घर में सुख-समृद्धि, धन-धान्य और सुरक्षित निवेश का वास हो।',
+    englishMessage: 'May Lord Dhanvantari and Goddess Lakshmi bless your home with wealth, health, and secure savings.',
+    decorIcon: '🪙',
+    gradient: 'from-amber-700 via-yellow-800 to-stone-900',
+    textColor: 'text-amber-100',
+    accentColor: '#fbbf24',
+  },
+  {
+    id: 'christmas',
+    name: 'Merry Christmas',
+    hindiName: 'क्रिसमस की शुभकामनाएं',
+    category: 'festival',
+    title: 'Merry Christmas',
+    subtitle: 'प्रेम, शांति और आनंद का पर्व',
+    hindiMessage: 'क्रिसमस का यह पावन पर्व आपके जीवन में नई आशा, प्रेम, शांति और खुशियों की सौगात लाए।',
+    englishMessage: 'Wishing you a season of joy, warmth, peace, and wonderful moments with your loved ones.',
+    decorIcon: '🎄',
+    gradient: 'from-emerald-800 via-red-800 to-slate-900',
+    textColor: 'text-emerald-100',
+    accentColor: '#34d399',
+  },
+  {
+    id: 'policy_milestone',
+    name: 'Policy Milestone',
+    hindiName: 'बीमा सुरक्षा वर्षगांठ',
+    category: 'personal',
+    title: 'Thank You for Trusting Us',
+    subtitle: 'आपका विश्वास • हमारी सबसे बड़ी पूंजी',
+    hindiMessage: 'आपके परिवार की आर्थिक सुरक्षा में सहभागी बनने का अवसर देने के लिए हृदय से धन्यवाद।',
+    englishMessage: 'Thank you for choosing us to protect your family dreams. Always at your service!',
+    decorIcon: '🏆',
+    gradient: 'from-blue-900 via-slate-900 to-indigo-950',
+    textColor: 'text-amber-100',
+    accentColor: '#f59e0b',
+  },
 ];
+
+type CardStylePreset = 'royal_gold' | 'classic_navy' | 'festive_modern';
 
 export function GreetingsPage() {
   const [profile, setProfile] = useState<AgentProfile>(DEFAULT_PROFILE);
   const [selectedThemeId, setSelectedThemeId] = useState<string>('diwali');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | 'festival' | 'national' | 'personal'>('all');
   const [cardFormat, setCardFormat] = useState<'square' | 'portrait'>('square');
+  const [cardStyle, setCardStyle] = useState<CardStylePreset>('royal_gold');
+  const [recipientName, setRecipientName] = useState('');
+  const [clients, setClients] = useState<Customer[]>([]);
+  const [customTitle, setCustomTitle] = useState('');
+  const [customSubtitle, setCustomSubtitle] = useState('');
   const [customHindi, setCustomHindi] = useState('');
   const [customEnglish, setCustomEnglish] = useState('');
+  const [showHindi, setShowHindi] = useState(true);
+  const [showEnglish, setShowEnglish] = useState(true);
+  const [showPhoto, setShowPhoto] = useState(true);
+  const [showMotto, setShowMotto] = useState(true);
   const [agentPhoto, setAgentPhoto] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [previewImageUrl, setPreviewImageUrl] = useState<string>('');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const previewCanvasRef = useRef<HTMLCanvasElement>(null);
 
-  // Load agent profile on mount
+  // Load agent profile & clients on mount
   useEffect(() => {
     profileRepository.getProfile().then((p) => {
       setProfile(p);
@@ -228,14 +306,29 @@ export function GreetingsPage() {
         setAgentPhoto(p.avatarUrl);
       }
     });
+    customerRepository.getAll().then((list) => {
+      setClients(list.slice(0, 100));
+    }).catch(() => {});
   }, []);
 
   const activeTheme = FESTIVAL_THEMES.find((t) => t.id === selectedThemeId) || FESTIVAL_THEMES[0];
+  const filteredThemes = categoryFilter === 'all'
+    ? FESTIVAL_THEMES
+    : FESTIVAL_THEMES.filter((t) => t.category === categoryFilter);
 
   useEffect(() => {
+    setCustomTitle(activeTheme.title);
+    setCustomSubtitle(activeTheme.subtitle);
     setCustomHindi(activeTheme.hindiMessage);
     setCustomEnglish(activeTheme.englishMessage);
   }, [selectedThemeId]);
+
+  const handleResetThemeText = () => {
+    setCustomTitle(activeTheme.title);
+    setCustomSubtitle(activeTheme.subtitle);
+    setCustomHindi(activeTheme.hindiMessage);
+    setCustomEnglish(activeTheme.englishMessage);
+  };
 
   // Generate High-Resolution Complete Poster Data URL
   const generateCardDataUrl = async (format: 'square' | 'portrait'): Promise<string> => {
@@ -251,55 +344,94 @@ export function GreetingsPage() {
     // 1. Draw rich festive background, golden borders, garland, and hero artwork picture in Canvas
     drawFestiveCardToCanvas(ctx, width, height, activeTheme.id, activeTheme.accentColor, format);
 
-    // 2. Main Festive Titles with shadow
-    const titleY = format === 'portrait' ? 440 : 330;
+    // Optional style overlay frame
+    if (cardStyle === 'royal_gold') {
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(24, 24, width - 48, height - 48);
+    } else if (cardStyle === 'classic_navy') {
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(28, 28, width - 56, height - 56);
+    }
+
+    // 2. Optional Personalized Recipient Greeting
+    const baseTitleY = format === 'portrait' ? 440 : 330;
+    if (recipientName.trim()) {
+      const recText = `Dear ${recipientName.trim()},`;
+      ctx.save();
+      ctx.font = 'bold 28px "Segoe UI", Roboto, sans-serif';
+      const pillW = Math.min(width - 160, ctx.measureText(recText).width + 64);
+      const pillX = (width - pillW) / 2;
+      const pillY = baseTitleY - 96;
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.18)';
+      ctx.strokeStyle = activeTheme.accentColor;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(pillX, pillY, pillW, 48, 24);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fef08a';
+      ctx.textAlign = 'center';
+      ctx.fillText(recText, width / 2, pillY + 34);
+      ctx.restore();
+    }
+
+    // 3. Main Festive Titles with shadow
+    const titleY = baseTitleY;
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fef08a';
     ctx.font = 'bold 54px "Segoe UI", Roboto, sans-serif';
     ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
     ctx.shadowBlur = 10;
-    ctx.fillText(activeTheme.title, width / 2, titleY);
+    ctx.fillText(customTitle || activeTheme.title, width / 2, titleY);
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 36px "Segoe UI", Roboto, sans-serif';
-    ctx.fillText(activeTheme.subtitle, width / 2, titleY + 55);
+    ctx.font = 'bold 34px "Segoe UI", Roboto, sans-serif';
+    ctx.fillText(customSubtitle || activeTheme.subtitle, width / 2, titleY + 52);
     ctx.shadowBlur = 0;
 
     // Decorative golden divider line
-    ctx.strokeStyle = '#fbbf24';
+    ctx.strokeStyle = activeTheme.accentColor || '#fbbf24';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.moveTo(width / 2 - 180, titleY + 95);
-    ctx.lineTo(width / 2 + 180, titleY + 95);
+    ctx.moveTo(width / 2 - 180, titleY + 90);
+    ctx.lineTo(width / 2 + 180, titleY + 90);
     ctx.stroke();
 
-    // 3. Festive Messages (Hindi & English)
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = '30px "Segoe UI", Roboto, sans-serif';
-    wrapText(ctx, customHindi, width / 2, titleY + 160, width - 160, 44);
+    // 4. Festive Messages (Hindi & English)
+    let msgY = titleY + 150;
+    if (showHindi && customHindi.trim()) {
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '30px "Segoe UI", Roboto, sans-serif';
+      msgY = wrapText(ctx, customHindi, width / 2, msgY, width - 160, 44);
+      msgY += 28;
+    }
 
-    ctx.fillStyle = '#cbd5e1';
-    ctx.font = 'italic 24px "Segoe UI", Roboto, sans-serif';
-    wrapText(ctx, customEnglish, width / 2, titleY + 270, width - 180, 36);
+    if (showEnglish && customEnglish.trim()) {
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = 'italic 24px "Segoe UI", Roboto, sans-serif';
+      wrapText(ctx, customEnglish, width / 2, msgY, width - 180, 36);
+    }
 
-    // 4. Draw Agent Branding Footer Section
+    // 5. Draw Agent Branding Footer Section
     const footerHeight = format === 'portrait' ? 360 : 280;
     const footerY = height - footerHeight;
 
     // Dark glass container for agent details
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
+    ctx.fillStyle = cardStyle === 'classic_navy' ? 'rgba(10, 25, 47, 0.96)' : 'rgba(15, 23, 42, 0.95)';
     ctx.fillRect(0, footerY, width, footerHeight);
 
     // Golden top border for footer
     ctx.fillStyle = activeTheme.accentColor;
     ctx.fillRect(0, footerY, width, 6);
 
-    // Load agent photo image if available
+    // Load agent photo image if enabled
     const avatarSize = 130;
     const avatarX = 90;
     const avatarY = footerY + (footerHeight - avatarSize) / 2;
 
-    if (agentPhoto) {
+    if (showPhoto && agentPhoto) {
       try {
         const img = new Image();
         img.crossOrigin = 'anonymous';
@@ -326,12 +458,12 @@ export function GreetingsPage() {
       } catch {
         drawDefaultAvatar(ctx, avatarX, avatarY, avatarSize, profile.fullName);
       }
-    } else {
+    } else if (showPhoto) {
       drawDefaultAvatar(ctx, avatarX, avatarY, avatarSize, profile.fullName);
     }
 
     // Agent Text Info
-    const textX = avatarX + avatarSize + 35;
+    const textX = showPhoto ? avatarX + avatarSize + 35 : 90;
     ctx.textAlign = 'left';
 
     // Agent Name
@@ -357,9 +489,11 @@ export function GreetingsPage() {
     ctx.fillText(contactText, textX, footerY + 180);
 
     // Official LIC Motto Badge
-    ctx.fillStyle = '#cbd5e1';
-    ctx.font = 'bold 18px "Segoe UI", Roboto, sans-serif';
-    ctx.fillText('भारतीय जीवन बीमा निगम  •  Life Insurance Corporation of India  •  योगक्षेमं वहाम्यहम्', textX, footerY + 220);
+    if (showMotto) {
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = 'bold 18px "Segoe UI", Roboto, sans-serif';
+      ctx.fillText('भारतीय जीवन बीमा निगम  •  Life Insurance Corporation of India  •  योगक्षेमं वहाम्यहम्', textX, footerY + 220);
+    }
 
     return canvas.toDataURL('image/png');
   };
@@ -378,8 +512,16 @@ export function GreetingsPage() {
   }, [
     selectedThemeId,
     cardFormat,
+    cardStyle,
+    recipientName,
+    customTitle,
+    customSubtitle,
     customHindi,
     customEnglish,
+    showHindi,
+    showEnglish,
+    showPhoto,
+    showMotto,
     profile.fullName,
     profile.agencyCode,
     profile.mobileNumber,
@@ -465,7 +607,7 @@ export function GreetingsPage() {
     ctx.restore();
   }
 
-  // Helper function for multiline text wrapping on canvas
+  // Helper function for multiline text wrapping on canvas; returns next Y position
   function wrapText(
     ctx: CanvasRenderingContext2D,
     text: string,
@@ -473,7 +615,7 @@ export function GreetingsPage() {
     y: number,
     maxWidth: number,
     lineHeight: number
-  ) {
+  ): number {
     const words = text.split(' ');
     let line = '';
     let currentY = y;
@@ -491,18 +633,49 @@ export function GreetingsPage() {
       }
     }
     ctx.fillText(line.trim(), x, currentY);
+    return currentY + lineHeight;
   }
 
-  // Quick WhatsApp Share with greeting text
-  const handleShareToWhatsApp = () => {
-    const text = `*${activeTheme.title} - ${activeTheme.subtitle}* 🪔\n\n${customHindi}\n\n${customEnglish}\n\n━━━━━━━━━━━━━━━━━━━\n*${profile.fullName}*\n${profile.clubMembership}\nLIC Agency Code: ${profile.agencyCode}\nBranch: ${profile.branchName}\nMobile: ${profile.mobileNumber}\n*Life Insurance Corporation of India*\n_योगक्षेमं वहाम्यहम्_`;
+  // Build formatted greeting text
+  const buildGreetingMessageText = (markdown = false) => {
+    const title = customTitle || activeTheme.title;
+    const sub = customSubtitle || activeTheme.subtitle;
+    const greetingHeader = recipientName.trim() ? `Dear ${recipientName.trim()},\n\n` : '';
+    const hindiPart = showHindi && customHindi.trim() ? `${customHindi}\n\n` : '';
+    const engPart = showEnglish && customEnglish.trim() ? `${customEnglish}\n\n` : '';
+    if (markdown) {
+      return `*${title} - ${sub}* ${activeTheme.decorIcon}\n\n${greetingHeader}${hindiPart}${engPart}━━━━━━━━━━━━━━━━━━━\n*${profile.fullName}*\n${profile.clubMembership}\nLIC Agency Code: ${profile.agencyCode}\nBranch: ${profile.branchName}\nMobile: ${profile.mobileNumber}\n*Life Insurance Corporation of India*\n_योगक्षेमं वहाम्यहम्_`;
+    }
+    return `${title} - ${sub}\n\n${greetingHeader}${hindiPart}${engPart}Warm regards,\n${profile.fullName}\nLIC Financial Advisor\n${profile.mobileNumber}`;
+  };
+
+  // Share card image via Web Share API when supported, else WhatsApp text share
+  const handleShareToWhatsApp = async () => {
+    const text = buildGreetingMessageText(true);
+    try {
+      const dataUrl = previewImageUrl || (await generateCardDataUrl(cardFormat));
+      if (dataUrl && typeof navigator !== 'undefined' && navigator.share && navigator.canShare) {
+        const res = await fetch(dataUrl);
+        const blob = await res.blob();
+        const file = new File([blob], `LIC_Greeting_${activeTheme.id}.png`, { type: 'image/png' });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            title: customTitle || activeTheme.title,
+            text,
+            files: [file],
+          });
+          return;
+        }
+      }
+    } catch {
+      // Fallback to WhatsApp link if user cancels or Web Share not available
+    }
     const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
     window.open(url, '_blank');
   };
 
   const handleCopyText = () => {
-    const text = `${activeTheme.title} - ${activeTheme.subtitle}\n\n${customHindi}\n\n${customEnglish}\n\nWarm regards,\n${profile.fullName}\nLIC Financial Advisor\n${profile.mobileNumber}`;
-    navigator.clipboard.writeText(text);
+    navigator.clipboard.writeText(buildGreetingMessageText(false));
     setCopied(true);
     setTimeout(() => setCopied(false), 3000);
   };
@@ -549,47 +722,103 @@ export function GreetingsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Column: Festival Picker & Customization Controls (5 cols) */}
         <div className="lg:col-span-5 space-y-5">
-          {/* Format Selector (Square vs Status) */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 shadow-xs">
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
-              Card Dimensions / Format
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setCardFormat('square')}
-                className={`py-2 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-2 ${
-                  cardFormat === 'square'
-                    ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-500 text-blue-700 dark:text-blue-300 shadow-xs'
-                    : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400'
-                }`}
-              >
-                <div className="w-4 h-4 border-2 border-current rounded-xs" />
-                <span>Square (1:1) WhatsApp Post</span>
-              </button>
+          {/* Format & Style Selector */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 shadow-xs space-y-3">
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+                Card Dimensions / Format
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCardFormat('square')}
+                  className={`py-2 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-2 ${
+                    cardFormat === 'square'
+                      ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-500 text-blue-700 dark:text-blue-300 shadow-xs'
+                      : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  <div className="w-4 h-4 border-2 border-current rounded-xs" />
+                  <span>Square (1:1) WhatsApp Post</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => setCardFormat('portrait')}
-                className={`py-2 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-2 ${
-                  cardFormat === 'portrait'
-                    ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-500 text-blue-700 dark:text-blue-300 shadow-xs'
-                    : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400'
-                }`}
-              >
-                <div className="w-3 h-5 border-2 border-current rounded-xs" />
-                <span>Status (9:16) Story</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setCardFormat('portrait')}
+                  className={`py-2 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-2 ${
+                    cardFormat === 'portrait'
+                      ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-500 text-blue-700 dark:text-blue-300 shadow-xs'
+                      : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  <div className="w-3 h-5 border-2 border-current rounded-xs" />
+                  <span>Status (9:16) Story</span>
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                <Palette className="w-3.5 h-3.5" />
+                <span>Frame Style</span>
+              </label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    { id: 'royal_gold', label: 'Royal Gold' },
+                    { id: 'classic_navy', label: 'Classic LIC' },
+                    { id: 'festive_modern', label: 'Modern Clean' },
+                  ] as const
+                ).map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => setCardStyle(st.id)}
+                    className={`py-1.5 px-2 rounded-lg border text-[11px] font-semibold transition ${
+                      cardStyle === st.id
+                        ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-500 text-amber-700 dark:text-amber-300'
+                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          {/* Festival Theme Selector */}
+          {/* Festival Theme Selector with Category Tabs */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 shadow-xs space-y-2.5">
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Select Festival / Occasion ({FESTIVAL_THEMES.length})
-            </label>
-            <div className="grid grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1 no-scrollbar">
-              {FESTIVAL_THEMES.map((theme) => {
+            <div className="flex items-center justify-between gap-2">
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Select Festival / Occasion ({filteredThemes.length})
+              </label>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  { id: 'all', label: 'All' },
+                  { id: 'festival', label: 'Festivals' },
+                  { id: 'national', label: 'National' },
+                  { id: 'personal', label: 'Personal & LIC' },
+                ] as const
+              ).map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setCategoryFilter(cat.id)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition ${
+                    categoryFilter === cat.id
+                      ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                      : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-1 no-scrollbar">
+              {filteredThemes.map((theme) => {
                 const isSelected = theme.id === selectedThemeId;
                 return (
                   <button
@@ -614,6 +843,88 @@ export function GreetingsPage() {
                   </button>
                 );
               })}
+            </div>
+          </div>
+
+          {/* Recipient Personalization & Card Content */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 shadow-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <UserCheck className="w-3.5 h-3.5 text-amber-500" />
+                <span>Personalize for Client</span>
+              </label>
+              <button
+                type="button"
+                onClick={handleResetThemeText}
+                className="text-[11px] text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 font-semibold flex items-center gap-1"
+                title="Reset title and messages to theme default"
+              >
+                <RefreshCw className="w-3 h-3" />
+                <span>Reset Text</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={recipientName}
+                onChange={(e) => setRecipientName(e.target.value)}
+                placeholder="Client Name (e.g. Rajesh Ji)"
+                className="w-full text-xs text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 focus:outline-none"
+              />
+              {clients.length > 0 && (
+                <select
+                  value=""
+                  onChange={(e) => {
+                    if (e.target.value) setRecipientName(e.target.value);
+                  }}
+                  aria-label="Pick from saved clients"
+                  className="w-full text-xs text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 focus:outline-none"
+                >
+                  <option value="">Pick from Clients...</option>
+                  {clients.map((c) => (
+                    <option key={c.id} value={c.displayName}>
+                      {c.displayName}{c.mobileNumber ? ` (${c.mobileNumber})` : ''}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={customTitle}
+                onChange={(e) => setCustomTitle(e.target.value)}
+                placeholder="Card Title"
+                className="w-full text-xs font-semibold text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 focus:outline-none"
+              />
+              <input
+                type="text"
+                value={customSubtitle}
+                onChange={(e) => setCustomSubtitle(e.target.value)}
+                placeholder="Subtitle"
+                className="w-full text-xs text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 focus:outline-none"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-slate-600 dark:text-slate-300">
+              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                <input type="checkbox" checked={showHindi} onChange={(e) => setShowHindi(e.target.checked)} className="rounded" />
+                <span>Hindi</span>
+              </label>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                <input type="checkbox" checked={showEnglish} onChange={(e) => setShowEnglish(e.target.checked)} className="rounded" />
+                <span>English</span>
+              </label>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                <input type="checkbox" checked={showPhoto} onChange={(e) => setShowPhoto(e.target.checked)} className="rounded" />
+                <span>Agent Photo</span>
+              </label>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                <input type="checkbox" checked={showMotto} onChange={(e) => setShowMotto(e.target.checked)} className="rounded" />
+                <span>LIC Motto</span>
+              </label>
             </div>
           </div>
 
