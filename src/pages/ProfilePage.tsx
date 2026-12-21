@@ -28,7 +28,6 @@ import { d1SyncService } from '@/services/cloud/d1SyncService';
 import { Button } from '@/components/shared/Button';
 import { Badge } from '@/components/shared/Badge';
 import { AppLogo } from '@/components/shared/AppLogo';
-import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 
 export function ProfilePage() {
   const navigate = useNavigate();
@@ -38,9 +37,6 @@ export function ProfilePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
-  const [clearedNotice, setClearedNotice] = useState(false);
-  const [isClearDialogOpen, setIsClearDialogOpen] = useState(false);
-  const [isClearing, setIsClearing] = useState(false);
   const [copiedNotice, setCopiedNotice] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -163,35 +159,6 @@ export function ProfilePage() {
     }
   };
 
-  const handleClearAgentData = async () => {
-    setIsClearing(true);
-    try {
-      const cleared = await profileRepository.clearProfileKeepAgencyCode(profile.agencyCode);
-      setProfile(cleared);
-      setCurrentAccount(authService.getCurrentAgent());
-      if (fileInputRef.current) fileInputRef.current.value = '';
-
-      const creds = d1SyncService.getCredentials();
-      const syncCode = cleared.agencyCode || creds.agencyCode;
-      if (syncCode && (creds.pin || creds.pinHash)) {
-        try {
-          await d1SyncService.pushToCloud(syncCode, creds.pin || '');
-        } catch (cloudErr) {
-          console.warn('Cloud clear sync notice:', cloudErr);
-        }
-      }
-
-      setIsClearDialogOpen(false);
-      setClearedNotice(true);
-      setTimeout(() => setClearedNotice(false), 4000);
-    } catch (err) {
-      console.error('Failed to clear agent profile data', err);
-      alert('Failed to clear agent profile data');
-    } finally {
-      setIsClearing(false);
-    }
-  };
-
   const copyVisitingCard = () => {
     const text = `🌟 Life Insurance Corporation of India (LIC)\n👤 ${profile.fullName}\n🎖️ ${profile.clubMembership}\n🆔 Agency Code: ${profile.agencyCode || 'N/A'}\n🏢 Branch: ${profile.branchName} (${profile.branchCode || 'N/A'})\n📱 Mobile: ${profile.mobileNumber || 'N/A'}\n✉️ Email: ${profile.email || 'N/A'}\n📍 Address: ${profile.officeAddress || 'N/A'}\n\n"Yogakshemam Vahamyaham" (Your Welfare Is My Responsibility)`;
     navigator.clipboard.writeText(text);
@@ -225,15 +192,6 @@ export function ProfilePage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setIsClearDialogOpen(true)}
-            leftIcon={<Trash2 className="w-4 h-4 text-rose-500" />}
-            className="border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
-          >
-            Clear Agent Data
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
             onClick={copyVisitingCard}
             leftIcon={<Copy className="w-4 h-4" />}
           >
@@ -255,13 +213,6 @@ export function ProfilePage() {
         <div className="p-4 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-2xl flex items-center gap-3 text-emerald-800 dark:text-emerald-300 text-xs font-semibold animate-in fade-in">
           <CheckCircle2 className="w-5 h-5 shrink-0" />
           <span>Profile &amp; photo saved and synced to cloud! All other devices will reflect these details.</span>
-        </div>
-      )}
-
-      {clearedNotice && (
-        <div className="p-4 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-2xl flex items-center gap-3 text-amber-800 dark:text-amber-300 text-xs font-semibold animate-in fade-in">
-          <CheckCircle2 className="w-5 h-5 shrink-0" />
-          <span>All agent profile data cleared (Agency Code preserved). Enter fresh details &amp; photo and click Save Profile to sync across devices.</span>
         </div>
       )}
 
@@ -736,16 +687,6 @@ export function ProfilePage() {
           </Button>
         </div>
       </form>
-
-      <ConfirmDialog
-        isOpen={isClearDialogOpen}
-        onClose={() => !isClearing && setIsClearDialogOpen(false)}
-        onConfirm={handleClearAgentData}
-        title="Clear All Agent Profile Data?"
-        message={`This will delete all personal profile details and photo for Agency Code ${profile.agencyCode || 'current account'} (keeping only your Agency Code) and sync the cleared profile to the cloud.\n\nYour policies and customer records will NOT be deleted.`}
-        confirmLabel={isClearing ? 'Clearing...' : 'Yes, Clear Agent Data'}
-        variant="danger"
-      />
     </div>
   );
 }
