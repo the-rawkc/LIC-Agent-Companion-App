@@ -299,6 +299,22 @@ export async function handleSyncRequest(request: Request, env: Env): Promise<Res
           rawPolicies.length === 0 &&
           body.forceOverwrite !== true
         ) {
+          // Even when skipping empty policy overwrite, still persist updated agent profile + photo!
+          if (profile) {
+            const profileStmts: any[] = [
+              env.DB.prepare(
+                `INSERT INTO cloud_settings (key, agency_code, data_json, updated_at)
+                 VALUES (?, ?, ?, ?)
+                 ON CONFLICT(key, agency_code) DO UPDATE SET
+                   data_json = excluded.data_json,
+                   updated_at = excluded.updated_at`
+              ).bind('agent_profile', dbAgencyCode, JSON.stringify(profile), now),
+              env.DB.prepare('UPDATE agents SET agent_name = ?, last_sync_at = ? WHERE agency_code = ?')
+                .bind(profile.fullName || '', now, dbAgencyCode),
+            ];
+            await env.DB.batch(profileStmts);
+          }
+
           return jsonResponse({
             success: true,
             skippedEmptyOverwrite: true,
@@ -359,11 +375,9 @@ export async function handleSyncRequest(request: Request, env: Env): Promise<Res
         );
 
         if (profile) {
-          if (profile.fullName && profile.fullName !== 'LIC Financial Advisor') {
-            statements.push(
-              env.DB.prepare('UPDATE agents SET agent_name = ? WHERE agency_code = ?').bind(profile.fullName, agencyCode)
-            );
-          }
+          statements.push(
+            env.DB.prepare('UPDATE agents SET agent_name = ? WHERE agency_code = ?').bind(profile.fullName || '', dbAgencyCode)
+          );
           statements.push(
             env.DB.prepare(
               `INSERT INTO cloud_settings (key, agency_code, data_json, updated_at)
@@ -371,7 +385,7 @@ export async function handleSyncRequest(request: Request, env: Env): Promise<Res
                ON CONFLICT(key, agency_code) DO UPDATE SET
                  data_json = excluded.data_json,
                  updated_at = excluded.updated_at`
-            ).bind('agent_profile', agencyCode, JSON.stringify(profile), now)
+            ).bind('agent_profile', dbAgencyCode, JSON.stringify(profile), now)
           );
         }
 

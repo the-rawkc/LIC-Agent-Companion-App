@@ -85,6 +85,9 @@ export function AppLayout({ children }: AppLayoutProps) {
           .join('')
           .toUpperCase();
         setAgentInitials(inits || 'AG');
+      } else {
+        setAgentName(p.agencyCode ? `Agent ${p.agencyCode}` : 'Advisor');
+        setAgentInitials('AG');
       }
     });
   };

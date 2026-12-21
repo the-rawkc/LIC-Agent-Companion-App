@@ -31,6 +31,7 @@ export interface Policy {
   alternateNumber?: string;
   email?: string;
   address?: string;
+  nominee?: string;
   planCode: string;
   term: number | null;
   premiumPayingTerm: number | null;

@@ -365,10 +365,10 @@ export const d1SyncService = {
         value: cloudProfile,
         updatedAt: new Date().toISOString(),
       });
-      if (cloudProfile.fullName) {
+      if (cloudProfile.fullName !== undefined) {
         await targetDb.appSettings.put({
           key: 'agent_name',
-          value: cloudProfile.fullName,
+          value: cloudProfile.fullName || '',
           updatedAt: new Date().toISOString(),
         });
       }
@@ -388,20 +388,20 @@ export const d1SyncService = {
         if (stored) {
           const parsed = JSON.parse(stored);
           if (parsed.agencyCode === sanitized) {
-            if (cloudProfile.fullName) parsed.agentName = cloudProfile.fullName;
-            if (cloudProfile.mobileNumber) parsed.mobileNumber = cloudProfile.mobileNumber;
+            parsed.agentName = cloudProfile.fullName || '';
+            parsed.mobileNumber = cloudProfile.mobileNumber || '';
             localStorage.setItem('lic_companion_current_agent', JSON.stringify(parsed));
           }
         }
-        const regStored = localStorage.getItem('lic_companion_registered_agents');
+        const regStored = localStorage.getItem('lic_agent_accounts_registry');
         if (regStored) {
           const regList = JSON.parse(regStored);
           if (Array.isArray(regList)) {
             const ag = regList.find((a: any) => a.agencyCode === sanitized);
             if (ag) {
-              if (cloudProfile.fullName) ag.agentName = cloudProfile.fullName;
-              if (cloudProfile.mobileNumber) ag.mobileNumber = cloudProfile.mobileNumber;
-              localStorage.setItem('lic_companion_registered_agents', JSON.stringify(regList));
+              ag.agentName = cloudProfile.fullName || '';
+              ag.mobileNumber = cloudProfile.mobileNumber || '';
+              localStorage.setItem('lic_agent_accounts_registry', JSON.stringify(regList));
             }
           }
         }

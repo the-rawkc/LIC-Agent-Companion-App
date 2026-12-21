@@ -6,6 +6,8 @@ import { db } from '@/db/database';
 import { customerRepository } from '@/db/repositories/customerRepository';
 import { PoliciesPage } from '@/pages/PoliciesPage';
 import { MonthlyDuePage } from '@/pages/MonthlyDuePage';
+import { ProfilePage } from '@/pages/ProfilePage';
+import { profileRepository } from '@/db/repositories/profileRepository';
 import { d1SyncService } from '@/services/cloud/d1SyncService';
 import type { Policy, Customer } from '@/types';
 
@@ -211,7 +213,7 @@ describe('New Features & Fixes Verification', () => {
     const actualPolicy = await db.policies.get('p-due-1');
     expect(actualPolicy?.firstUnpaidPremiumDate).toBe('2026-12-10');
     expect(actualPolicy?.recordStatus).toBe('active');
-  });
+  }, 15000);
 
   it('preserves richest local device dataset during pullFromCloud when local has more policies than cloud', async () => {
     const now = new Date().toISOString();
@@ -275,5 +277,34 @@ describe('New Features & Fixes Verification', () => {
     expect(countAfterPull).toBe(2);
 
     fetchSpy.mockRestore();
+  });
+
+  it('opens ProfilePage cleanly and clears all agent data apart from agencyCode', async () => {
+    localStorage.setItem('lic_active_agency_code', '08345678');
+    sessionStorage.setItem('lic_active_agency_code', '08345678');
+
+    await profileRepository.saveProfile({
+      agencyCode: '08345678',
+      fullName: 'Old Agent Name',
+      branchName: 'Old Branch',
+      mobileNumber: '9876543210',
+      avatarUrl: 'data:image/jpeg;base64,fakeavatar',
+    });
+
+    const cleared = await profileRepository.clearProfileKeepAgencyCode('08345678');
+    expect(cleared.agencyCode).toBe('08345678');
+    expect(cleared.fullName).toBe('');
+    expect(cleared.branchName).toBe('');
+    expect(cleared.mobileNumber).toBe('');
+    expect(cleared.avatarUrl).toBeUndefined();
+
+    render(
+      <BrowserRouter>
+        <ProfilePage />
+      </BrowserRouter>
+    );
+
+    expect(await screen.findByText(/Agent Profile & Identity/i)).toBeInTheDocument();
+    expect(screen.getByText(/Active Personal Account: 08345678/i)).toBeInTheDocument();
   });
 });

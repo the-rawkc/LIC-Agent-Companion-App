@@ -21,20 +21,21 @@ export interface AgentProfile {
 }
 
 export const DEFAULT_PROFILE: AgentProfile = {
-  fullName: 'LIC Financial Advisor',
+  fullName: '',
   agencyCode: '',
-  branchName: 'Main City Branch',
+  branchName: '',
   branchCode: '',
   division: '',
   mobileNumber: '',
   whatsappNumber: '',
   email: '',
-  clubMembership: "Chairman's Club Member",
+  clubMembership: '',
   developmentOfficerName: '',
   developmentOfficerMobile: '',
-  agencyStartDate: '2018-04-01',
+  agencyStartDate: '',
   officeAddress: '',
-  whatsappSignature: 'With warm regards,\nLIC Life Insurance Advisor\nLife Insurance Corporation of India',
+  whatsappSignature: '',
+  avatarUrl: undefined,
   updatedAt: new Date().toISOString(),
 };
 
@@ -44,35 +45,28 @@ export const profileRepository = {
 
     // Retrieve active logged in agent account from session/local storage
     let activeAgency = '';
-    let activeName = '';
-    let activeMobile = '';
     try {
-      const stored = localStorage.getItem('lic_companion_current_agent');
-      if (stored) {
-        const ag = JSON.parse(stored);
-        activeAgency = ag.agencyCode || '';
-        activeName = ag.agentName && ag.agentName !== 'LIC Advisor' ? ag.agentName : '';
-        activeMobile = ag.mobile || '';
+      const sessionAgency =
+        typeof window !== 'undefined'
+          ? sessionStorage.getItem('lic_active_agency_code') || localStorage.getItem('lic_active_agency_code')
+          : '';
+      if (sessionAgency) activeAgency = sessionAgency;
+      if (!activeAgency && typeof window !== 'undefined') {
+        const stored = localStorage.getItem('lic_companion_current_agent');
+        if (stored) {
+          const ag = JSON.parse(stored);
+          activeAgency = ag.agencyCode || '';
+        }
       }
     } catch {}
 
     const legacyCode = await settingsRepository.get<string>('agency_code', '');
-    const legacyName = await settingsRepository.get<string>('agent_name', '');
-
     const resolvedAgency = saved?.agencyCode || activeAgency || legacyCode || DEFAULT_PROFILE.agencyCode;
-    const resolvedName =
-      saved?.fullName && saved.fullName !== DEFAULT_PROFILE.fullName
-        ? saved.fullName
-        : activeName || legacyName || DEFAULT_PROFILE.fullName;
-    const resolvedMobile = saved?.mobileNumber || activeMobile || DEFAULT_PROFILE.mobileNumber;
 
     if (!saved) {
       return {
         ...DEFAULT_PROFILE,
         agencyCode: resolvedAgency,
-        fullName: resolvedName,
-        mobileNumber: resolvedMobile,
-        whatsappNumber: resolvedMobile || DEFAULT_PROFILE.whatsappNumber,
       };
     }
 
@@ -80,8 +74,6 @@ export const profileRepository = {
       ...DEFAULT_PROFILE,
       ...saved,
       agencyCode: resolvedAgency,
-      fullName: resolvedName,
-      mobileNumber: resolvedMobile,
     };
   },
 
@@ -99,12 +91,96 @@ export const profileRepository = {
     if (updated.agencyCode) {
       await settingsRepository.set('agency_code', updated.agencyCode);
     }
-    if (updated.fullName) {
-      await settingsRepository.set('agent_name', updated.fullName);
+    await settingsRepository.set('agent_name', updated.fullName || '');
+
+    if (typeof window !== 'undefined') {
+      try {
+        const code = updated.agencyCode?.trim().toUpperCase();
+        if (code) {
+          const regRaw = localStorage.getItem('lic_agent_accounts_registry');
+          if (regRaw) {
+            const regList = JSON.parse(regRaw);
+            if (Array.isArray(regList)) {
+              const ag = regList.find((a: any) => a.agencyCode?.toUpperCase() === code);
+              if (ag) {
+                ag.agentName = updated.fullName || '';
+                ag.mobileNumber = updated.mobileNumber || '';
+                localStorage.setItem('lic_agent_accounts_registry', JSON.stringify(regList));
+              }
+            }
+          }
+          const curRaw = localStorage.getItem('lic_companion_current_agent');
+          if (curRaw) {
+            const cur = JSON.parse(curRaw);
+            if (cur.agencyCode?.toUpperCase() === code) {
+              cur.agentName = updated.fullName || '';
+              cur.mobileNumber = updated.mobileNumber || '';
+              localStorage.setItem('lic_companion_current_agent', JSON.stringify(cur));
+            }
+          }
+        }
+      } catch {}
+
+      window.dispatchEvent(
+        new CustomEvent('lic_cloud_synced', {
+          detail: { agencyCode: updated.agencyCode, profile: updated },
+        })
+      );
     }
 
     d1SyncService.triggerAutoSync(500);
 
     return updated;
+  },
+
+  async clearProfileKeepAgencyCode(explicitAgencyCode?: string): Promise<AgentProfile> {
+    const current = await this.getProfile();
+    const preservedAgencyCode = (explicitAgencyCode || current.agencyCode || '').trim().toUpperCase();
+    const cleared: AgentProfile = {
+      ...DEFAULT_PROFILE,
+      agencyCode: preservedAgencyCode,
+      updatedAt: new Date().toISOString(),
+    };
+
+    await settingsRepository.set('agent_profile', cleared);
+    if (preservedAgencyCode) {
+      await settingsRepository.set('agency_code', preservedAgencyCode);
+    }
+    await settingsRepository.set('agent_name', '');
+
+    if (typeof window !== 'undefined') {
+      try {
+        const regRaw = localStorage.getItem('lic_agent_accounts_registry');
+        if (regRaw) {
+          const regList = JSON.parse(regRaw);
+          if (Array.isArray(regList)) {
+            const ag = regList.find((a: any) => a.agencyCode?.toUpperCase() === preservedAgencyCode);
+            if (ag) {
+              ag.agentName = '';
+              ag.mobileNumber = '';
+              localStorage.setItem('lic_agent_accounts_registry', JSON.stringify(regList));
+            }
+          }
+        }
+        const curRaw = localStorage.getItem('lic_companion_current_agent');
+        if (curRaw) {
+          const cur = JSON.parse(curRaw);
+          if (cur.agencyCode?.toUpperCase() === preservedAgencyCode) {
+            cur.agentName = '';
+            cur.mobileNumber = '';
+            localStorage.setItem('lic_companion_current_agent', JSON.stringify(cur));
+          }
+        }
+      } catch {}
+
+      window.dispatchEvent(
+        new CustomEvent('lic_cloud_synced', {
+          detail: { agencyCode: preservedAgencyCode, profile: cleared },
+        })
+      );
+    }
+
+    d1SyncService.triggerAutoSync(300);
+    return cleared;
   },
 };

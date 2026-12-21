@@ -51,6 +51,7 @@ export function PolicyDetailsPage() {
   const [editAlternateMobile, setEditAlternateMobile] = useState('');
   const [editEmail, setEditEmail] = useState('');
   const [editAddress, setEditAddress] = useState('');
+  const [editNominee, setEditNominee] = useState('');
   const [editPlan, setEditPlan] = useState('');
   const [editSumAssured, setEditSumAssured] = useState('');
   const [editPremium, setEditPremium] = useState('');
@@ -88,6 +89,7 @@ export function PolicyDetailsPage() {
         setEditAlternateMobile(pol.alternateNumber || '');
         setEditEmail(pol.email || '');
         setEditAddress(pol.address || '');
+        setEditNominee(pol.nominee || '');
         setEditPlan(pol.originalPlanString);
         setEditSumAssured(pol.sumAssured.toString());
         setEditPremium(pol.premiumAmount.toString());
@@ -151,6 +153,7 @@ export function PolicyDetailsPage() {
         alternateNumber: editAlternateMobile.trim() || undefined,
         email: editEmail.trim() || undefined,
         address: editAddress.trim() || undefined,
+        nominee: editNominee.trim() || undefined,
         originalPlanString: editPlan.trim(),
         planCode,
         term,
@@ -511,6 +514,21 @@ export function PolicyDetailsPage() {
                 {policy.address || <span className="text-slate-400 italic">No address recorded</span>}
               </span>
             </div>
+            <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
+              <span className="text-slate-400">Nominee</span>
+              {policy.nominee ? (
+                <span className="font-medium text-slate-800 dark:text-slate-200 text-right max-w-[65%]">
+                  {policy.nominee}
+                </span>
+              ) : (
+                <button
+                  onClick={() => setIsEditModalOpen(true)}
+                  className="text-slate-400 italic hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer"
+                >
+                  + Add Nominee
+                </button>
+              )}
+            </div>
             <div className="flex items-start justify-between py-1">
               <span className="text-slate-400 shrink-0 mt-0.5">Other Policies</span>
               <div className="text-right">
@@ -748,6 +766,19 @@ export function PolicyDetailsPage() {
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs focus:ring-2 focus:ring-blue-500"
                 />
               </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Nominee
+              </label>
+              <input
+                type="text"
+                value={editNominee}
+                onChange={(e) => setEditNominee(e.target.value)}
+                placeholder="e.g. Sunita Sharma (Wife)"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs focus:ring-2 focus:ring-blue-500"
+              />
             </div>
 
             <div>

@@ -374,27 +374,23 @@ export const authService = {
         this.getRegisteredAgents().find((a) => a.agencyCode === sanitized) ||
         this.getCurrentAgent();
 
-      if (!hasValidCurrentProfile) {
+      if (!hasValidCurrentProfile && !curVal) {
         const mergedProfile = {
-          ...curVal,
-          fullName: curVal?.fullName || legacyProfile?.fullName || account?.agentName || 'LIC Financial Advisor',
+          fullName: legacyProfile?.fullName && legacyProfile.fullName !== 'LIC Financial Advisor' ? legacyProfile.fullName : '',
           agencyCode: sanitized,
-          branchName: curVal?.branchName || legacyProfile?.branchName || 'Main City Branch',
-          branchCode: curVal?.branchCode || legacyProfile?.branchCode || '',
-          division: curVal?.division || legacyProfile?.division || '',
-          mobileNumber: curVal?.mobileNumber || legacyProfile?.mobileNumber || account?.mobileNumber || '',
-          whatsappNumber: curVal?.whatsappNumber || legacyProfile?.whatsappNumber || account?.mobileNumber || '',
-          email: curVal?.email || legacyProfile?.email || '',
-          clubMembership: curVal?.clubMembership || legacyProfile?.clubMembership || "Chairman's Club Member",
-          developmentOfficerName: curVal?.developmentOfficerName || legacyProfile?.developmentOfficerName || '',
-          developmentOfficerMobile: curVal?.developmentOfficerMobile || legacyProfile?.developmentOfficerMobile || '',
-          agencyStartDate: curVal?.agencyStartDate || legacyProfile?.agencyStartDate || '2018-04-01',
-          officeAddress: curVal?.officeAddress || legacyProfile?.officeAddress || '',
-          whatsappSignature:
-            curVal?.whatsappSignature ||
-            legacyProfile?.whatsappSignature ||
-            'With warm regards,\nLIC Life Insurance Advisor\nLife Insurance Corporation of India',
-          avatarUrl: curVal?.avatarUrl || legacyProfile?.avatarUrl || undefined,
+          branchName: legacyProfile?.branchName && legacyProfile.branchName !== 'Main City Branch' ? legacyProfile.branchName : '',
+          branchCode: legacyProfile?.branchCode || '',
+          division: legacyProfile?.division || '',
+          mobileNumber: legacyProfile?.mobileNumber || '',
+          whatsappNumber: legacyProfile?.whatsappNumber || '',
+          email: legacyProfile?.email || '',
+          clubMembership: legacyProfile?.clubMembership && legacyProfile.clubMembership !== "Chairman's Club Member" ? legacyProfile.clubMembership : '',
+          developmentOfficerName: legacyProfile?.developmentOfficerName || '',
+          developmentOfficerMobile: legacyProfile?.developmentOfficerMobile || '',
+          agencyStartDate: legacyProfile?.agencyStartDate && legacyProfile.agencyStartDate !== '2018-04-01' ? legacyProfile.agencyStartDate : '',
+          officeAddress: legacyProfile?.officeAddress || '',
+          whatsappSignature: legacyProfile?.whatsappSignature || '',
+          avatarUrl: legacyProfile?.avatarUrl || undefined,
           updatedAt: new Date().toISOString(),
         };
 
