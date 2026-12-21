@@ -160,7 +160,7 @@ export function ProfilePage() {
   };
 
   const copyVisitingCard = () => {
-    const text = `🌟 Life Insurance Corporation of India (LIC)\n👤 ${profile.fullName}\n🎖️ ${profile.clubMembership}\n🆔 Agency Code: ${profile.agencyCode || 'N/A'}\n🏢 Branch: ${profile.branchName} (${profile.branchCode || 'N/A'})\n📱 Mobile: ${profile.mobileNumber || 'N/A'}\n✉️ Email: ${profile.email || 'N/A'}\n📍 Address: ${profile.officeAddress || 'N/A'}\n\n"Yogakshemam Vahamyaham" (Your Welfare Is My Responsibility)`;
+    const text = `🌟 Life Insurance Corporation of India (LIC)\n👤 ${profile.fullName}${profile.clubMembership ? `\n🎖️ ${profile.clubMembership}` : ''}\n📱 Mobile: ${profile.mobileNumber || 'N/A'}\n✉️ Email: ${profile.email || 'N/A'}\n📍 Address: ${profile.officeAddress || 'N/A'}\n\n"Yogakshemam Vahamyaham" (Your Welfare Is My Responsibility)`;
     navigator.clipboard.writeText(text);
     setCopiedNotice(true);
     setTimeout(() => setCopiedNotice(false), 2500);
@@ -301,20 +301,15 @@ export function ProfilePage() {
                     {profile.clubMembership}
                   </Badge>
                 )}
-                {profile.agencyCode && (
-                  <Badge variant="info" size="sm">
-                    Code: {profile.agencyCode}
-                  </Badge>
-                )}
               </div>
               <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
                 {profile.fullName || 'Your Name Here'}
               </h2>
-              <p className="text-xs sm:text-sm text-slate-300 mt-1 flex items-center gap-2">
-                <span>{profile.branchName}</span>
-                {profile.branchCode && <span>• Branch ({profile.branchCode})</span>}
-                {profile.division && <span>• {profile.division}</span>}
-              </p>
+              {profile.division && (
+                <p className="text-xs sm:text-sm text-slate-300 mt-1 flex items-center gap-2">
+                  <span>{profile.division}</span>
+                </p>
+              )}
             </div>
           </div>
 

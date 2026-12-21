@@ -1,5 +1,5 @@
 import { db } from '../database';
-import { parseDateToISO } from '@/utils/formatters';
+import { parseDateToISO, getPolicyMaturityDate } from '@/utils/formatters';
 import { d1SyncService } from '@/services/cloud/d1SyncService';
 import type { MonthlyDueRecord, Policy } from '@/types';
 
@@ -27,7 +27,15 @@ export function isPolicyDueInMonth(
   monthKey: string,
   matchMode: 'scheduled' | 'fup_only' = 'scheduled'
 ): boolean {
-  if (policy.recordStatus && policy.recordStatus !== 'active') {
+  const rs = (policy.recordStatus || '').toLowerCase();
+  if (rs === 'claimed' || rs === 'surrendered' || rs === 'surendered' || rs === 'matured' || rs === 'lapsed') {
+    return false;
+  }
+
+  // Check maturity boundary if available
+  const trueDom = getPolicyMaturityDate(policy);
+  const domIso = parseDateToISO(trueDom || '');
+  if (domIso && monthKey > domIso.slice(0, 7)) {
     return false;
   }
 
@@ -47,12 +55,6 @@ export function isPolicyDueInMonth(
   const anchorIso = fupIso || parseDateToISO(policy.commencementDate) || '';
   const anchor = getYearMonthParts(anchorIso);
   if (!target || !anchor) return false;
-
-  // Check maturity boundary if available
-  const domIso = parseDateToISO(policy.maturityDate || '');
-  if (domIso && monthKey > domIso.slice(0, 7)) {
-    return false;
-  }
 
   const targetTotalMonths = target.year * 12 + (target.month - 1);
   const anchorTotalMonths = anchor.year * 12 + (anchor.month - 1);

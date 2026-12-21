@@ -24,6 +24,7 @@ import {
 import { policyRepository, type PolicyFilterOptions } from '@/db/repositories/policyRepository';
 import { customerRepository } from '@/db/repositories/customerRepository';
 import { settingsRepository } from '@/db/repositories/settingsRepository';
+import { isPolicyDueInMonth } from '@/db/repositories/monthlyDueRepository';
 import { db, ensureDataSynchronized, getActiveAgencyCode } from '@/db/database';
 import { d1SyncService } from '@/services/cloud/d1SyncService';
 import { isBasePolicy } from '@/services/commission/commissionBillService';
@@ -285,8 +286,7 @@ export function PoliciesPage() {
     }
 
     if (selectedFupMonth) {
-      const iso = parseDateToISO(p.firstUnpaidPremiumDate || '') || p.firstUnpaidPremiumDate || '';
-      if (!iso.startsWith(selectedFupMonth)) return false;
+      if (!isPolicyDueInMonth(p, selectedFupMonth, 'scheduled')) return false;
     }
 
     if (!searchQuery.trim()) return true;
@@ -660,7 +660,7 @@ export function PoliciesPage() {
               }`}
             >
               <Calendar className="w-3 h-3 text-amber-500" />
-              <span>Due This Month</span>
+              <span>Due This Month ({policies.filter((p) => isPolicyDueInMonth(p, currentMonthIso, 'scheduled')).length})</span>
             </button>
 
             {/* Due Next Month */}
@@ -677,7 +677,7 @@ export function PoliciesPage() {
               }`}
             >
               <Calendar className="w-3 h-3 text-indigo-500" />
-              <span>Due Next Month</span>
+              <span>Due Next Month ({policies.filter((p) => isPolicyDueInMonth(p, nextMonthIso, 'scheduled')).length})</span>
             </button>
 
             {/* Last Bill New Filter (Shown only when last commission bill added policies) */}

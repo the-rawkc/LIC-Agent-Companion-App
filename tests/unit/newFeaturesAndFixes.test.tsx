@@ -8,6 +8,7 @@ import { PoliciesPage } from '@/pages/PoliciesPage';
 import { MonthlyDuePage } from '@/pages/MonthlyDuePage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { profileRepository } from '@/db/repositories/profileRepository';
+import { monthlyDueRepository, isPolicyDueInMonth } from '@/db/repositories/monthlyDueRepository';
 import { d1SyncService } from '@/services/cloud/d1SyncService';
 import type { Policy, Customer } from '@/types';
 
@@ -306,5 +307,77 @@ describe('New Features & Fixes Verification', () => {
 
     expect(await screen.findByText(/Agent Profile & Identity/i)).toBeInTheDocument();
     expect(screen.getByText(/Active Personal Account: 08345678/i)).toBeInTheDocument();
+  });
+
+  it('produces identical due policy lists between PoliciesPage Due This Month filter and MonthlyDueRepository', async () => {
+    const now = new Date();
+    const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const prevDate = new Date(now.getFullYear(), now.getMonth() - 6, 15);
+    const prevFup = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}-15`;
+    const createdNow = now.toISOString();
+
+    const pDirectDue: Policy = {
+      id: 'p-sync-due-1',
+      policyNumber: '111111111',
+      customerId: 'c1',
+      customerName: 'Direct Month Due',
+      planCode: '914',
+      sumAssured: 200000,
+      commencementDate: '2022-01-01',
+      premiumMode: 'Yearly',
+      firstUnpaidPremiumDate: `${monthKey}-10`,
+      premiumAmount: 10000,
+      maturityDate: '2042-01-01',
+      recordStatus: 'active',
+      createdAt: createdNow,
+      updatedAt: createdNow,
+    };
+
+    const pScheduledHalfYearly: Policy = {
+      id: 'p-sync-due-2',
+      policyNumber: '222222222',
+      customerId: 'c2',
+      customerName: 'Scheduled HalfYearly Due',
+      planCode: '815',
+      sumAssured: 300000,
+      commencementDate: '2021-01-15',
+      premiumMode: 'Half-Yearly',
+      firstUnpaidPremiumDate: prevFup,
+      premiumAmount: 8000,
+      maturityDate: '2041-01-15',
+      recordStatus: 'due',
+      createdAt: createdNow,
+      updatedAt: createdNow,
+    };
+
+    const pClaimedExcluded: Policy = {
+      id: 'p-sync-due-3',
+      policyNumber: '333333333',
+      customerId: 'c3',
+      customerName: 'Claimed Policy',
+      planCode: '815',
+      sumAssured: 300000,
+      commencementDate: '2021-01-15',
+      premiumMode: 'Yearly',
+      firstUnpaidPremiumDate: `${monthKey}-20`,
+      premiumAmount: 8000,
+      maturityDate: '2041-01-15',
+      recordStatus: 'claimed',
+      createdAt: createdNow,
+      updatedAt: createdNow,
+    };
+
+    await db.policies.bulkPut([pDirectDue, pScheduledHalfYearly, pClaimedExcluded]);
+
+    const monthlyDueRecords = await monthlyDueRepository.fetchMonthlyDues(monthKey, 'scheduled');
+    const monthlyDuePolicyIds = monthlyDueRecords.map((r) => r.policyId).sort();
+
+    const policiesFilteredByDueThisMonth = (await db.policies.toArray())
+      .filter((p) => isPolicyDueInMonth(p, monthKey, 'scheduled'))
+      .map((p) => p.id)
+      .sort();
+
+    expect(policiesFilteredByDueThisMonth).toEqual(['p-sync-due-1', 'p-sync-due-2']);
+    expect(monthlyDuePolicyIds).toEqual(policiesFilteredByDueThisMonth);
   });
 });

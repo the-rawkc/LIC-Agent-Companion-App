@@ -469,30 +469,31 @@ export function GreetingsPage() {
     // Agent Name
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 36px "Segoe UI", Roboto, sans-serif';
-    ctx.fillText(profile.fullName || 'LIC Financial Advisor', textX, footerY + 70);
+    ctx.fillText(profile.fullName || 'LIC Financial Advisor', textX, footerY + 75);
 
-    // Club & Designation
-    ctx.fillStyle = '#fbbf24';
-    ctx.font = '600 22px "Segoe UI", Roboto, sans-serif';
-    ctx.fillText(profile.clubMembership || "Chairman's Club Member", textX, footerY + 110);
-
-    // Agency Code & Branch
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = '20px "Segoe UI", Roboto, sans-serif';
-    const agencyText = `Agency Code: ${profile.agencyCode || '08345678'}  •  ${profile.branchName || 'Main Branch'}`;
-    ctx.fillText(agencyText, textX, footerY + 145);
+    // Club & Designation (optional)
+    let nextLineY = footerY + 115;
+    if (profile.clubMembership) {
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = '600 22px "Segoe UI", Roboto, sans-serif';
+      ctx.fillText(profile.clubMembership, textX, nextLineY);
+      nextLineY += 38;
+    }
 
     // Mobile Number / WhatsApp
-    ctx.fillStyle = '#34d399';
-    ctx.font = 'bold 22px "Segoe UI", Roboto, sans-serif';
-    const contactText = `📞 / WhatsApp: ${profile.mobileNumber || profile.whatsappNumber || '9876543210'}`;
-    ctx.fillText(contactText, textX, footerY + 180);
+    if (profile.mobileNumber || profile.whatsappNumber) {
+      ctx.fillStyle = '#34d399';
+      ctx.font = 'bold 22px "Segoe UI", Roboto, sans-serif';
+      const contactText = `📞 / WhatsApp: ${profile.mobileNumber || profile.whatsappNumber}`;
+      ctx.fillText(contactText, textX, nextLineY);
+      nextLineY += 38;
+    }
 
     // Official LIC Motto Badge
     if (showMotto) {
       ctx.fillStyle = '#cbd5e1';
       ctx.font = 'bold 18px "Segoe UI", Roboto, sans-serif';
-      ctx.fillText('भारतीय जीवन बीमा निगम  •  Life Insurance Corporation of India  •  योगक्षेमं वहाम्यहम्', textX, footerY + 220);
+      ctx.fillText('भारतीय जीवन बीमा निगम  •  Life Insurance Corporation of India  •  योगक्षेमं वहाम्यहम्', textX, Math.max(nextLineY + 6, footerY + 190));
     }
 
     return canvas.toDataURL('image/png');
@@ -644,7 +645,7 @@ export function GreetingsPage() {
     const hindiPart = showHindi && customHindi.trim() ? `${customHindi}\n\n` : '';
     const engPart = showEnglish && customEnglish.trim() ? `${customEnglish}\n\n` : '';
     if (markdown) {
-      return `*${title} - ${sub}* ${activeTheme.decorIcon}\n\n${greetingHeader}${hindiPart}${engPart}━━━━━━━━━━━━━━━━━━━\n*${profile.fullName}*\n${profile.clubMembership}\nLIC Agency Code: ${profile.agencyCode}\nBranch: ${profile.branchName}\nMobile: ${profile.mobileNumber}\n*Life Insurance Corporation of India*\n_योगक्षेमं वहाम्यहम्_`;
+      return `*${title} - ${sub}* ${activeTheme.decorIcon}\n\n${greetingHeader}${hindiPart}${engPart}━━━━━━━━━━━━━━━━━━━\n*${profile.fullName}*${profile.clubMembership ? `\n${profile.clubMembership}` : ''}${profile.mobileNumber ? `\nMobile: ${profile.mobileNumber}` : ''}\n*Life Insurance Corporation of India*\n_योगक्षेमं वहाम्यहम्_`;
     }
     return `${title} - ${sub}\n\n${greetingHeader}${hindiPart}${engPart}Warm regards,\n${profile.fullName}\nLIC Financial Advisor\n${profile.mobileNumber}`;
   };
@@ -980,22 +981,13 @@ export function GreetingsPage() {
                   placeholder="Agent Name"
                   className="w-full text-xs font-bold text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 focus:outline-none"
                 />
-                <div className="grid grid-cols-2 gap-1.5">
-                  <input
-                    type="text"
-                    value={profile.agencyCode}
-                    onChange={(e) => setProfile({ ...profile, agencyCode: e.target.value })}
-                    placeholder="Agency Code"
-                    className="w-full text-[11px] font-mono text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 focus:outline-none"
-                  />
-                  <input
-                    type="text"
-                    value={profile.mobileNumber}
-                    onChange={(e) => setProfile({ ...profile, mobileNumber: e.target.value })}
-                    placeholder="Mobile / Phone"
-                    className="w-full text-[11px] font-mono text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 focus:outline-none"
-                  />
-                </div>
+                <input
+                  type="text"
+                  value={profile.mobileNumber}
+                  onChange={(e) => setProfile({ ...profile, mobileNumber: e.target.value })}
+                  placeholder="Mobile / Phone"
+                  className="w-full text-[11px] font-mono text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 focus:outline-none"
+                />
               </div>
             </div>
 
@@ -1055,14 +1047,17 @@ export function GreetingsPage() {
 
             {/* Live Agent Credentials Badge Bar */}
             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 text-xs space-y-1 shadow-xs">
-              <div className="font-bold text-slate-900 dark:text-white flex items-center justify-between">
-                <span>{profile.fullName || 'LIC Financial Advisor'}</span>
-                <span className="text-amber-600 dark:text-amber-400 font-semibold">{profile.clubMembership || "Chairman's Club Member"}</span>
+              <div className="font-bold text-slate-900 dark:text-white flex items-center justify-between gap-2">
+                <span>{profile.fullName || 'Your Name'}</span>
+                {profile.clubMembership && (
+                  <span className="text-amber-600 dark:text-amber-400 font-semibold">{profile.clubMembership}</span>
+                )}
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-1">
-                <span>Code: {profile.agencyCode || '08345678'} • {profile.branchName || 'Main Branch'}</span>
-                <span className="text-emerald-600 dark:text-emerald-400 font-mono font-medium">📞 {profile.mobileNumber || '9876543210'}</span>
-              </div>
+              {profile.mobileNumber && (
+                <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-mono font-medium">
+                  📞 {profile.mobileNumber}
+                </div>
+              )}
             </div>
 
             {/* Quick Actions Row */}

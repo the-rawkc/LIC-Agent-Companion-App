@@ -66,8 +66,9 @@ describe('Festival Greeting Cards Studio Module', () => {
     const clubElements = await screen.findAllByText("Chairman's Club Member");
     expect(clubElements.length).toBeGreaterThan(0);
 
-    const agencyCode = await screen.findByText(/Code: 08345678/i);
-    expect(agencyCode).toBeInTheDocument();
+    // Agency code and branch must NOT be shown on the festival card
+    expect(screen.queryByText(/Code:\s*08345678/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Main City Branch/i)).not.toBeInTheDocument();
 
     const phoneElement = await screen.findByText(/9876543210/i);
     expect(phoneElement).toBeInTheDocument();
